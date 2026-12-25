@@ -1,7 +1,8 @@
-// HARMONIC — offline: cache do app shell (áudio é sintetizado, nada pra baixar)
-const CACHE = 'harmonic-v5';
+// HARMONIC — offline com atualização: serve do cache e revalida em segundo plano
+const CACHE = 'harmonic-v6';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/theory.js',
-  'js/audio.js', 'js/store.js', 'js/paths.js', 'icon.svg', 'manifest.webmanifest'];
+  'js/audio.js', 'js/store.js', 'js/paths.js', 'icon.svg', 'icon-192.png',
+  'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
@@ -11,6 +12,13 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  e.respondWith(caches.match(e.request, { ignoreSearch: true })
-    .then(hit => hit || fetch(e.request)));
+  if (e.request.method !== 'GET') return;
+  e.respondWith(caches.open(CACHE).then(async cache => {
+    const hit = await cache.match(e.request, { ignoreSearch: true });
+    const network = fetch(e.request).then(res => {
+      if (res.ok) cache.put(e.request, res.clone());
+      return res;
+    }).catch(() => hit);
+    return hit || network; // rápido do cache, fresco na próxima abertura
+  }));
 });

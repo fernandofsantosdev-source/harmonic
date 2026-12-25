@@ -1,1 +1,29 @@
-{"background_color":"#0a0a0b","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"name":"HARMONIC — sente a harmonia","short_name":"HARMONIC","start_url":".","theme_color":"#0a0a0b"}
+{
+ "name": "HARMONIC — sente a harmonia",
+ "short_name": "HARMONIC",
+ "start_url": ".",
+ "display": "standalone",
+ "background_color": "#08080a",
+ "theme_color": "#08080a",
+ "description": "Percepção harmônica: graus, funções e progressões pelo ouvido, com curso, teste de nível e caminhos por estilo.",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}

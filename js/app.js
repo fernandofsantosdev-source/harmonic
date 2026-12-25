@@ -47,11 +47,26 @@ const TABS = [
   { id:'ajustes', ico:'⚙', label:'Ajustes' },
 ];
 let route = { name:'inicio', params:{} };
-function go(name, params = {}) {
-  stopAudio(); stopImmersion(false);
+function go(name, params = {}, push = true) {
+  stopAudio();
+  // imersão/descanso continua tocando ao trocar de aba (chip flutuante traz de volta)
   route = { name, params };
+  if (push) { try { history.pushState({ name, params }, '', '#' + name); } catch (_) {} }
   render();
   window.scrollTo(0, 0);
+  updateImmChip();
+}
+window.addEventListener('popstate', e => {
+  const st = e.state;
+  if (st && st.name) go(st.name, st.params || {}, false);
+  else go('inicio', {}, false);
+});
+function updateImmChip() {
+  const chip = document.getElementById('imm-chip');
+  if (!chip) return;
+  const show = typeof immersion !== 'undefined' && !!immersion && route.name !== 'imersao';
+  chip.hidden = !show;
+  chip.onclick = () => go('imersao');
 }
 function render() {
   tabbar.innerHTML = TABS.map(t =>
@@ -63,6 +78,8 @@ function render() {
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
     diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
   (views[route.name] || viewHome)();
+  const h = app.querySelector('h1');
+  if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; }
 }
 function header(sub = 'sente a harmonia') {
   return `<div class="topbar">
@@ -818,6 +835,7 @@ function stopImmersion(rerender = true) {
   const overlay = document.getElementById('rest-overlay');
   if (overlay) overlay.remove();
   if (rerender && route.name === 'imersao') render();
+  updateImmChip();
 }
 function startImmersion(cfg) {
   A.ensureCtx(); stopAudio();
@@ -840,6 +858,7 @@ function startImmersion(cfg) {
     if (left <= 0) finishImmersion(true);
   }, 500);
   immersionLoop(cfg);
+  updateImmChip();
 }
 
 function viewImmersion() {
@@ -1235,7 +1254,12 @@ function viewSettings() {
       <p class="small" style="margin:8px 0">Progresso, estatísticas e progressões salvas ficam
       só neste aparelho (armazenamento local). Nada sai daqui. O app funciona offline
       depois do primeiro carregamento.</p>
-      <button class="btn ghost" id="set-reset" style="color:var(--bad)">Apagar meu progresso</button>
+      <div class="row">
+        <button class="btn ghost" id="set-export">⬇ Exportar backup</button>
+        <button class="btn ghost" id="set-import">⬆ Importar backup</button>
+        <input type="file" id="set-import-file" accept="application/json" hidden>
+      </div>
+      <button class="btn ghost" id="set-reset" style="color:var(--bad);margin-top:12px">Apagar meu progresso</button>
     </div>
     <p class="tiny center" style="margin-top:20px">HARMONIC · percepção harmônica pelo sentimento ·
     feito por Fernando Fernandes Santos</p>
@@ -1253,6 +1277,27 @@ function viewSettings() {
   $('set-narr').onchange = e => ST.setSetting('narration', e.target.checked);
   $('set-goal').onchange = e => ST.setSetting('goalMin', Number(e.target.value));
   $('set-test').onclick = () => seqPlayer([1,4,5,1], curKey(), {})();
+  $('set-export').onclick = () => {
+    const blob = new Blob([localStorage.getItem('harmonic-v1') || '{}'],
+      { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `harmonic-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.click(); URL.revokeObjectURL(a.href);
+    toast('Backup baixado. Guarda esse arquivo.');
+  };
+  $('set-import').onclick = () => $('set-import-file').click();
+  $('set-import-file').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    f.text().then(txt => {
+      const data = JSON.parse(txt);
+      if (!data || typeof data !== 'object' || !data.settings)
+        throw new Error('formato');
+      if (!confirm('Importar esse backup? Ele substitui o progresso atual deste aparelho.')) return;
+      localStorage.setItem('harmonic-v1', JSON.stringify(data));
+      location.reload();
+    }).catch(() => toast('Arquivo inválido — não é um backup do HARMONIC.'));
+  };
   $('set-reset').onclick = () => {
     if (confirm('Apagar todo o progresso, estatísticas e progressões salvas?')) {
       localStorage.removeItem('harmonic-v1'); location.reload();
@@ -2089,8 +2134,15 @@ function viewSing() {
       playResolution();
       return;
     }
-    samples.sort((a,b) => a-b);
-    const median = samples[Math.floor(samples.length/2)];
+    // moda da classe de altura: ignora transições e escorregadas da voz
+    const byClass = {};
+    for (const m of samples) {
+      const c = ((Math.round(m) % 12) + 12) % 12;
+      (byClass[c] ||= []).push(m);
+    }
+    const bestClass = Object.entries(byClass)
+      .sort((a,b) => b[1].length - a[1].length)[0][1].sort((a,b) => a-b);
+    const median = bestClass[Math.floor(bestClass.length/2)];
     const targetClass = ((target % 12) + 12) % 12;
     const sungClass = ((Math.round(median) % 12) + 12) % 12;
     let cents = Math.round(100 * (median - Math.round(median)));

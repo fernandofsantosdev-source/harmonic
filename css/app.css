@@ -1,6 +1,6 @@
 :root{
   --bg:#08080a; --bg2:#101013; --panel:rgba(255,255,255,.045); --panel2:rgba(255,255,255,.07);
-  --line:rgba(255,255,255,.09); --text:#f6f3ee; --muted:#aaa49b; --faint:#716c64;
+  --line:rgba(255,255,255,.09); --text:#f6f3ee; --muted:#aaa49b; --faint:#8f897f;
   --orange:#ff7a1a; --orange2:#ffa04d; --teal:#2dd4bf;
   --good:#34d399; --bad:#f87171; --radius:22px;
   --shadow:0 22px 50px rgba(0,0,0,.55);
@@ -254,3 +254,9 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px}
   #tabbar button{padding:7px 9px}
 }
 :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+#imm-chip{position:fixed;left:50%;transform:translateX(-50%);z-index:55;
+  bottom:calc(96px + env(safe-area-inset-bottom));border:1px solid rgba(45,212,191,.55);
+  background:rgba(10,26,24,.92);backdrop-filter:blur(12px);color:#5eead4;font:inherit;
+  font-weight:750;font-size:.88rem;padding:11px 20px;border-radius:999px;cursor:pointer;
+  box-shadow:0 16px 40px rgba(0,0,0,.55);animation:rise .3s ease both}
