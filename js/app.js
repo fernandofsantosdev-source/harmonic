@@ -76,7 +76,7 @@ function render() {
   const views = { inicio:viewHome, trilha:viewTrail, licao:viewLesson, treinar:viewTrain,
     exercicio:viewExercise, caminho:viewPath, curso:viewCourse, modulo:viewModule,
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
-    diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
+    diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
   (views[route.name] || viewHome)();
   const h = app.querySelector('h1');
   if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; }
@@ -341,6 +341,7 @@ const EXERCISES = [
   { type:'interval',     ico:'↕', title:'Intervalos', desc:'Distância entre duas notas, sem precisar do nome delas.' },
   { type:'bass',         ico:'𝄢', title:'Ouvido de baixo', desc:'Segue a fundamental: que grau o baixo tá marcando?' },
   { type:'cadence',      ico:'⛪', title:'Cadências', desc:'Perfeita, plagal, enganosa ou meia — como a frase termina?' },
+  { type:'dictation', ico:'✍️', title:'Ditado melódico cantado', desc:'Ouve a frase e canta de volta nota por nota. O coração da formação auditiva clássica.' },
   { type:'sing', ico:'🎤', title:'Canta a fundamental', desc:'Ouve o grau, canta a nota e o app mede tua afinação. Voz e ouvido treinam juntos.' },
   { type:'custom',       ico:'✎', title:'Modo personalizado', desc:'Monta tua progressão, escolhe tonalidade, graus e timbre.' },
 ];
@@ -366,6 +367,7 @@ function viewTrain() {
   app.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
     if (b.dataset.ex === 'custom') go('personalizado');
     else if (b.dataset.ex === 'sing') go('cantar');
+    else if (b.dataset.ex === 'dictation') go('ditado');
     else go('exercicio', { type: b.dataset.ex });
   });
 }
@@ -1030,6 +1032,7 @@ function viewPath() {
       </div>
       <div class="row" style="margin-top:14px">
         <button class="btn ghost small-btn" id="path-sing">🎤 Canta a fundamental</button>
+        <button class="btn ghost small-btn" id="path-dictation">✍️ Ditado melódico</button>
         <button class="btn ghost small-btn" id="path-course">🎓 Curso dos graus</button>
       </div>
     </div>` : ''}
@@ -1063,6 +1066,8 @@ function viewPath() {
   };
   const ps = document.getElementById('path-sing');
   if (ps) ps.onclick = () => go('cantar');
+  const pd = document.getElementById('path-dictation');
+  if (pd) pd.onclick = () => go('ditado');
   const pc = document.getElementById('path-course');
   if (pc) pc.onclick = () => go('curso');
   app.querySelectorAll('[data-path-play]').forEach(b => b.onclick = () => {
@@ -2182,6 +2187,223 @@ function viewSing() {
   // limpa microfone ao sair da tela
   const obs = new MutationObserver(() => {
     if (route.name !== 'cantar') { cleanup(); obs.disconnect(); }
+  });
+  obs.observe(app, { childList: true });
+}
+
+// ---------- DITADO MELÓDICO CANTADO ----------
+function genMelody(len, pool) {
+  const steps = [-2,-1,-1,1,1,2,3,-3];
+  let d = T.rand([1,3,5].filter(x => pool.includes(x)));
+  const mel = [d];
+  for (let i = 1; i < len; i++) {
+    let next = d + T.rand(steps);
+    next = Math.max(1, Math.min(7, next));
+    if (!pool.includes(next)) next = T.rand(pool);
+    if (i === len - 1 && Math.random() < 0.65) next = 1; // frase pousa em casa
+    mel.push(next); d = next;
+  }
+  return mel;
+}
+
+function viewDictation() {
+  let stream = null, analyser = null, raf = null, listening = false;
+  let key = null, melody = [], pos = 0, hits = 0, round = 0, streak = 0;
+  let len = 3, pool = [1,2,3,5,6], mode = null; // 'mic' | 'tap'
+  app.innerHTML = `<div class="view">${header('ditado melódico cantado')}
+    <section class="hero">
+      <h1>Ditado melódico<br><span class="orange">cantado</span></h1>
+      <p>A cadência estabelece a casa, toca uma frase curta e tu canta de volta,
+      nota por nota. É o exercício central da formação auditiva clássica:
+      ouvir, guardar na cabeça e produzir — percepção e voz juntas.</p>
+      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    </section>
+    <div class="card center" style="margin-top:16px;padding:28px 20px">
+      <div class="stat-label" id="dic-status">Pronto quando tu tiver</div>
+      <div class="seq" id="dic-slots" style="min-height:74px"></div>
+      <p class="small" id="dic-hint">Usa fone. Depois da frase, canta cada nota com "lááá"
+      firme — o app avança sozinho a cada nota.</p>
+      <div id="dic-feedback"></div>
+      <div class="answers" id="dic-tap" style="display:none"></div>
+      <button class="btn primary block" id="dic-start" style="margin-top:20px">
+        ▶ Ouvir a frase e cantar</button>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost" id="dic-replay" style="flex:1" disabled>↻ Ouvir a frase de novo</button>
+        <button class="btn ghost" id="dic-nomic" style="flex:1">Responder tocando</button>
+      </div>
+    </div>
+    <p class="tiny center" style="margin-top:14px" id="dic-score"></p>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  const scaleNote = (k, d) => k.tonic + [0,2,4,5,7,9,11][d - 1];
+  const cleanup = () => {
+    listening = false;
+    if (raf) cancelAnimationFrame(raf);
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  };
+  async function ensureMic() {
+    if (stream) return true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const ctx = A.ensureCtx();
+      const src = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+      src.connect(analyser);
+      return true;
+    } catch (_) { return false; }
+  }
+  function renderSlots(revealUpTo = -1, results = []) {
+    $('dic-slots').innerHTML = melody.map((d, i) => {
+      const done = i < results.length;
+      const current = i === pos && !done;
+      return `<div class="slot ${done || i <= revealUpTo ? 'filled' : ''}"
+        style="${current ? 'border-style:solid;border-color:var(--orange);color:var(--orange2)' : ''}
+               ${done ? `border-color:${results[i] ? 'var(--good)' : 'var(--bad)'}` : ''}">
+        ${done || i <= revealUpTo ? T.degreeInfo(d).roman : '?'}
+        <small>${done ? (results[i] ? '✓ ' + SOLFEGE[d] : 'era ' + SOLFEGE[d])
+          : current ? 'canta essa' : 'nota ' + (i+1)}</small></div>`;
+    }).join('');
+  }
+  async function playMelody(withAnchor) {
+    stopAudio();
+    if (withAnchor) {
+      const anchor = [1,4,5,1].map(d => T.chordFor(key, d));
+      currentSeq = A.playSequence(anchor, { bpm: 96, beatsPerChord: 2,
+        instrument: 'piano', bass: true });
+      await currentSeq.promise;
+      await sleep(350);
+    }
+    melody.forEach((d, i) =>
+      A.playNote(scaleNote(key, d), { instrument:'piano',
+        when: A.now() + 0.05 + i * 0.62, dur: 1.0, gain: 1.1 }));
+    await sleep(melody.length * 620 + 500);
+  }
+  let results = [];
+  async function newRound(useMic) {
+    cleanup(); mode = useMic ? 'mic' : 'tap';
+    round++; pos = 0; hits = 0; results = [];
+    key = randomKey();
+    melody = genMelody(len, pool);
+    $('dic-feedback').innerHTML = '';
+    $('dic-tap').style.display = 'none';
+    $('dic-start').disabled = true;
+    $('dic-replay').disabled = true;
+    $('dic-status').textContent = `Frase ${round} · ${len} notas · ${key.name} — ouvindo a casa…`;
+    renderSlots();
+    await playMelody(true);
+    $('dic-replay').disabled = false;
+    askNote();
+  }
+  function askNote() {
+    if (pos >= melody.length) return finishPhrase();
+    renderSlots(-1, results);
+    $('dic-status').textContent = mode === 'mic'
+      ? `Canta a nota ${pos+1} de ${melody.length} 🎤`
+      : `Qual é a nota ${pos+1} de ${melody.length}?`;
+    $('dic-hint').textContent = mode === 'mic'
+      ? 'Pensa no grau antes de abrir a boca: repousa ou pede resolução? Canta firme por 2 segundos.'
+      : 'Toca no grau que tu ouviu — canta junto na cabeça antes de responder.';
+    if (mode === 'tap') {
+      const tap = $('dic-tap');
+      tap.style.display = 'grid';
+      tap.innerHTML = [1,2,3,4,5,6,7].map(d =>
+        `<button class="answer" data-d="${d}"><span class="big">${T.degreeInfo(d).roman}</span>
+         <span class="sub">${SOLFEGE[d]}</span></button>`).join('');
+      tap.querySelectorAll('.answer').forEach(b =>
+        b.onclick = () => registerAnswer(Number(b.dataset.d)));
+    } else listenNote();
+  }
+  function listenNote() {
+    listening = true;
+    const samples = [];
+    const buf = new Float32Array(analyser.fftSize);
+    const t0 = Date.now();
+    const tick = () => {
+      if (!listening) return;
+      analyser.getFloatTimeDomainData(buf);
+      const hz = detectPitch(buf, A.ensureCtx().sampleRate);
+      if (hz > 70 && hz < 1200) samples.push(69 + 12 * Math.log2(hz / 440));
+      if (Date.now() - t0 < 2700) { raf = requestAnimationFrame(tick); return; }
+      listening = false;
+      if (samples.length < 10) {
+        $('dic-status').textContent = 'Não ouvi direito — canta mais perto do microfone';
+        setTimeout(() => { if (route.name === 'ditado') listenNote(); }, 900);
+        return;
+      }
+      const byClass = {};
+      for (const m of samples) {
+        const c = ((Math.round(m) % 12) + 12) % 12;
+        (byClass[c] ||= []).push(m);
+      }
+      const best = Object.entries(byClass).sort((a,b) => b[1].length - a[1].length)[0];
+      const sungClass = Number(best[0]);
+      const tonicClass = ((key.tonic % 12) + 12) % 12;
+      const semis = ((sungClass - tonicClass) % 12 + 12) % 12;
+      const sungDegree = [0,2,4,5,7,9,11].indexOf(semis) + 1; // 0 se fora do campo
+      registerAnswer(sungDegree || -1);
+    };
+    tick();
+  }
+  function registerAnswer(sungDegree) {
+    const expected = melody[pos];
+    const hit = sungDegree === expected;
+    if (hit) hits++;
+    results.push(hit);
+    ST.recordAnswer({ degree: expected, answered: sungDegree > 0 ? sungDegree : null,
+      correct: hit, type:'ditado' });
+    // eco de confirmação: toca a nota certa curtinha
+    A.playNote(scaleNote(key, expected), { instrument:'piano', dur: 0.7,
+      gain: hit ? 0.9 : 1.1 });
+    pos++;
+    renderSlots(-1, results);
+    setTimeout(() => { if (route.name === 'ditado') askNote(); }, 750);
+  }
+  function finishPhrase() {
+    cleanup();
+    $('dic-tap').style.display = 'none';
+    $('dic-start').disabled = false;
+    $('dic-start').textContent = '▶ Próxima frase';
+    const perfect = hits === melody.length;
+    if (perfect) {
+      streak++;
+      if (streak >= 2 && len < 6) { len++; streak = 0;
+        toast(`Frase perfeita! Subiu pra ${len} notas.`); }
+      if (len >= 5 && pool.length < 7) { pool = [1,2,3,4,5,6,7];
+        toast('Todos os graus entraram no ditado.'); }
+    } else streak = 0;
+    ST.recordSession({ type:'Ditado melódico', seconds: 45,
+      correct: hits, total: melody.length });
+    $('dic-status').textContent = perfect ? 'Frase perfeita! 🏆' : `${hits} de ${melody.length} notas`;
+    $('dic-feedback').innerHTML = `<div class="feedback ${perfect ? 'good' : 'bad'}">
+      <strong>A frase era: ${melody.map(d => SOLFEGE[d]).join(' – ')}
+      (${melody.map(d => T.degreeInfo(d).roman).join(' – ')})</strong>
+      <p style="margin-top:6px">${perfect
+        ? 'Tu ouviu, guardou e produziu. É exatamente assim que o ouvido de conservatório se constrói.'
+        : 'Ouve de novo cantando junto, grau por grau — a segunda escuta com a resposta na mão é onde fixa.'}</p>
+      <button class="btn ghost small-btn" id="dic-singalong" style="margin-top:10px">
+        ▶ Ouvir cantando junto</button></div>`;
+    document.getElementById('dic-singalong').onclick = () => playMelody(false);
+    $('dic-score').textContent =
+      `Nível atual: frases de ${len} notas · graus ${pool.map(d=>T.degreeInfo(d).roman).join(' ')} · 2 frases perfeitas seguidas sobem o nível.`;
+    renderSlots(melody.length - 1, results);
+  }
+  $('dic-start').onclick = async () => {
+    A.ensureCtx();
+    const ok = await ensureMic();
+    if (!ok) { toast('Microfone não liberado — modo responder tocando.'); newRound(false); return; }
+    newRound(true);
+  };
+  $('dic-nomic').onclick = () => { A.ensureCtx(); newRound(false); };
+  $('dic-replay').onclick = async () => {
+    const wasListening = listening; listening = false;
+    if (raf) cancelAnimationFrame(raf);
+    await playMelody(false);
+    if (route.name === 'ditado' && pos < melody.length) askNote();
+  };
+  const obs = new MutationObserver(() => {
+    if (route.name !== 'ditado') { cleanup(); obs.disconnect(); }
   });
   obs.observe(app, { childList: true });
 }
