@@ -15,6 +15,7 @@ const defaultState = () => ({
   days: {},                // 'YYYY-MM-DD': segundos treinados
   learned: [],             // graus já apresentados na trilha
   stage: 1,                // etapa atual da trilha
+  course: {},              // grau: {stage, best:{fase:acertos}, mastered}
   custom: [],              // progressões criadas {name, degrees, keyId}
   favorites: [],           // ids de progressões favoritas
 });

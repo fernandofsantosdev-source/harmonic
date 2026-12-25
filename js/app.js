@@ -59,7 +59,8 @@ function render() {
        <span class="ico">${t.ico}</span>${t.label}</button>`).join('');
   tabbar.querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.tab));
   const views = { inicio:viewHome, trilha:viewTrail, licao:viewLesson, treinar:viewTrain,
-    exercicio:viewExercise, caminho:viewPath, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
+    exercicio:viewExercise, caminho:viewPath, curso:viewCourse, modulo:viewModule,
+    'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
   (views[route.name] || viewHome)();
 }
 function header(sub = 'sente a harmonia') {
@@ -126,6 +127,13 @@ function viewHome() {
     </div>
     <p class="tiny" style="margin-top:12px">${totalSeen} respostas registradas · tempo total de treino: ${fmtMin(s.totalSeconds)}</p></div>
 
+    <button class="menu-item" id="home-course" style="margin-top:22px;--accent:#ff7a1a">
+      <div class="ico">🎓</div>
+      <div style="flex:1"><h3>Curso de Percepção dos Graus</h3>
+      <p>Um grau de cada vez, 6 fases por grau, critério 8/10 pra avançar.
+      Começa pelo I e pelo V — a base de tudo.</p></div>
+      <span class="arrow">›</span></button>
+
     <h2>Caminhos de ouvido</h2>
     <p class="small" style="margin-bottom:12px">Cada estilo treina o ouvido do seu jeito:
     progressões, timbre, andamento e tonalidades típicas.</p>
@@ -145,6 +153,7 @@ function viewHome() {
     </div>
   </div>`;
   bindHeader();
+  document.getElementById('home-course').onclick = () => go('curso');
   app.querySelectorAll('[data-path]').forEach(b =>
     b.onclick = () => go('caminho', { pathId: b.dataset.path }));
   document.getElementById('rec-btn').onclick = () => {
@@ -171,6 +180,12 @@ function viewTrail() {
     <h1>Trilha</h1>
     <p style="margin:8px 0 18px">Ouvir → perceber → comparar → responder → entender → repetir em outra tonalidade.
     Sem teoria antes do som.</p>
+    <button class="menu-item" id="trail-course" style="margin-bottom:20px;--accent:#ff7a1a">
+      <div class="ico">🎓</div>
+      <div style="flex:1"><h3>Curso de Percepção dos Graus</h3>
+      <p>O caminho guiado pra realmente reconhecer cada grau: aula, contraste,
+      critério 8/10 e domínio por grau. Começa aqui.</p></div>
+      <span class="arrow">›</span></button>
     <h2 style="margin-top:0">Etapa 1 · Os sete graus</h2>
     <div class="grid cols3">
       ${T.DEGREES.map(d => `<button class="answer" data-degree="${d.n}">
@@ -187,6 +202,7 @@ function viewTrail() {
       </button>`).join('')}
   </div>`;
   bindHeader();
+  document.getElementById('trail-course').onclick = () => go('curso');
   app.querySelectorAll('[data-degree]').forEach(b =>
     b.onclick = () => go('licao', { degree: Number(b.dataset.degree) }));
   app.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => {
@@ -1186,4 +1202,360 @@ A.setVolume(settings().volume);
 render();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ---------- CURSO DE PERCEPÇÃO DOS GRAUS ----------
+const COURSE_ORDER = [1, 5, 4, 6, 2, 3, 7];
+const COURSE_CONFUSE = { 1:6, 5:4, 4:5, 6:1, 2:4, 3:6, 7:5 };
+const COURSE_STAGES = [
+  { n:0, name:'Aula guiada', desc:'Ouvir o contraste com a casa, sentir e cantarolar a fundamental.' },
+  { n:1, name:'É ele ou é a casa?', desc:'Binário contra o I, até a diferença ficar óbvia.' },
+  { n:2, name:'Entre três', desc:'Entra o grau que mais confunde com ele.' },
+  { n:3, name:'Entre os aprendidos', desc:'Todos os graus já estudados, misturados.' },
+  { n:4, name:'Dentro da progressão', desc:'Achar o grau no meio da música, não isolado.' },
+  { n:5, name:'Mundo real', desc:'Tonalidade, timbre, inversão e sétima aleatórios.' },
+];
+const courseState = d => (ST.S().course[d] ||= { stage: 0, best: {}, mastered: false });
+function courseProgressPct(d) {
+  const c = courseState(d);
+  if (c.mastered) return 100;
+  return Math.round(100 * (c.stage / COURSE_STAGES.length));
+}
+
+function viewCourse() {
+  app.innerHTML = `<div class="view">${header('curso de percepção')}
+    <section class="hero">
+      <h1>Curso de Percepção<br><span class="orange">dos Graus</span></h1>
+      <p>Um grau de cada vez, em 6 fases, com critério de verdade:
+      só avança quem acerta <strong style="color:var(--text)">8 de 10</strong>.
+      É assim que o ouvido aprende — contraste, repetição e contexto.</p>
+      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    </section>
+    <div class="grid" style="margin-top:18px">
+      ${COURSE_ORDER.map((d, i) => {
+        const c = courseState(d), info = T.degreeInfo(d);
+        const prev = i > 0 ? courseState(COURSE_ORDER[i-1]) : null;
+        const locked = prev && !prev.mastered && c.stage === 0;
+        return `<button class="menu-item" data-module="${d}"
+            style="--accent:${c.mastered ? '#34d399' : '#ff7a1a'};${locked ? 'opacity:.62' : ''}">
+          <div class="ico" style="font-weight:900">${info.roman}</div>
+          <div style="flex:1">
+            <h3>${i+1}. Grau ${info.roman} — ${info.name}
+              ${c.mastered ? '<span class="teal">· dominado ✓</span>' : ''}</h3>
+            <p>${c.mastered ? 'Reconhece em qualquer contexto. Revisão livre.'
+              : locked ? `Recomendado depois de dominar o ${T.degreeInfo(COURSE_ORDER[i-1]).roman} — mas pode abrir se quiser.`
+              : `Fase atual: ${COURSE_STAGES[c.stage].name}`}</p>
+            <div class="progress" style="margin-top:9px"><div style="width:${courseProgressPct(d)}%"></div></div>
+          </div>
+          <span class="arrow">›</span></button>`;
+      }).join('')}
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Como treinar pra funcionar</h3>
+      <p class="small" style="margin-top:7px">Sessões curtas todo dia vencem maratona uma vez por semana:
+      10 minutos focados num grau só. Usa fone, cantarola a fundamental quando a aula pedir,
+      e não pula fase — o critério 8/10 é o que transforma "acho que é" em "é esse".
+      Depois do curso, os Caminhos de Ouvido aplicam isso no estilo que tu toca.</p>
+    </div>
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-module]').forEach(b =>
+    b.onclick = () => go('modulo', { degree: Number(b.dataset.module) }));
+}
+
+function viewModule() {
+  const degree = route.params.degree || 1;
+  const info = T.degreeInfo(degree);
+  const c = courseState(degree);
+  const confuse = COURSE_CONFUSE[degree];
+  app.innerHTML = `<div class="view">${header(`módulo do grau ${info.roman}`)}
+    <div class="degree-hero">
+      <div class="roman">${info.roman}</div>
+      <h1 style="font-size:1.45rem">${info.name} · função ${T.FUNCTIONS[info.fn].name.toLowerCase()}</h1>
+      <p class="small">${esc(info.feel)}</p>
+    </div>
+    <div class="progress" style="margin:16px 0 6px"><div style="width:${courseProgressPct(degree)}%"></div></div>
+    <p class="tiny center">${c.mastered ? 'Grau dominado ✓ — revisão livre em qualquer fase'
+      : `Domínio: ${courseProgressPct(degree)}% · fase atual: ${COURSE_STAGES[c.stage].name}`}</p>
+    <div class="grid" style="margin-top:18px">
+      ${COURSE_STAGES.map(st => {
+        const best = c.best[st.n];
+        const isCurrent = !c.mastered && st.n === c.stage;
+        const done = c.mastered || st.n < c.stage;
+        return `<button class="menu-item" data-stage="${st.n}"
+            style="--accent:${done ? '#34d399' : isCurrent ? '#ff7a1a' : '#555'}">
+          <div class="ico">${done ? '✓' : st.n === 0 ? '🎓' : st.n}</div>
+          <div style="flex:1"><h3>Fase ${st.n} · ${st.name}
+            ${isCurrent ? '<span class="orange">· tu tá aqui</span>' : ''}</h3>
+            <p>${st.desc}${best != null && st.n > 0 ? ` <span class="teal">Melhor: ${best}/10</span>` : ''}</p></div>
+          <span class="arrow">›</span></button>`;
+      }).join('')}
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Contraste que importa</h3>
+      <p class="small" style="margin-top:7px">O ${info.roman} se confunde mais com o
+      <strong style="color:var(--text)">${T.degreeInfo(confuse).roman}</strong>.
+      ${esc(info.behavior)}</p>
+      <div class="row" style="margin-top:13px">
+        <button class="btn ghost small-btn" id="mod-compare">▶ I → ${info.roman} → I</button>
+        <button class="btn ghost small-btn" id="mod-vs">▶ ${info.roman} × ${T.degreeInfo(confuse).roman}</button>
+        <button class="btn ghost small-btn" id="mod-lesson">Aula completa do grau</button>
+      </div>
+    </div>
+    <button class="btn ghost block" id="mod-back" style="margin-top:16px">‹ Voltar ao curso</button>
+  </div>`;
+  bindHeader();
+  const key = curKey(), s = settings();
+  document.getElementById('mod-compare').onclick = () =>
+    seqPlayer([1, degree, 1], key, { beats: 3 })();
+  document.getElementById('mod-vs').onclick = () =>
+    seqPlayer([1, degree, confuse, degree], key, { beats: 3 })();
+  document.getElementById('mod-lesson').onclick = () => go('licao', { degree });
+  document.getElementById('mod-back').onclick = () => go('curso');
+  app.querySelectorAll('[data-stage]').forEach(b => b.onclick = () => {
+    const stage = Number(b.dataset.stage);
+    if (stage === 0) go('aula-guiada', { degree });
+    else go('curso-treino', { degree, stage });
+  });
+}
+
+// Aula guiada: passos de escuta ativa, sem nota
+function viewGuidedLesson() {
+  const degree = route.params.degree || 1;
+  const info = T.degreeInfo(degree), confuse = COURSE_CONFUSE[degree];
+  let key = curKey();
+  const s = settings();
+  const steps = [
+    { title:'1 · Sente a casa', text:'Ouve o I sozinho. Esse é o ponto de repouso — tudo vai ser medido a partir dele.',
+      play:() => seqPlayer([1,1], key, { beats:4 })() },
+    { title:`2 · Casa → ${info.roman} → casa`, text:`Agora o contraste: sai do I, vai pro ${info.roman} e volta. ${info.feel}`,
+      play:() => seqPlayer([1,degree,1], key, { beats:4 })() },
+    { title:'3 · A fundamental no baixo', text:`Só o baixo: tônica, depois a fundamental do ${info.roman}. Cantarola junto a segunda nota — quem canta a fundamental, reconhece o grau.`,
+      play:() => { A.ensureCtx(); stopAudio();
+        A.playNote(key.tonic-12, { instrument:'bass', dur:2 });
+        A.playNote(T.degreeRoot(key,degree)-12, { instrument:'bass', when:A.now()+1.8, dur:2.6 });
+        A.playNote(T.degreeRoot(key,degree)-12, { instrument:'bass', when:A.now()+4.6, dur:2.6 }); } },
+    { title:`4 · ${info.roman} contra ${T.degreeInfo(confuse).roman}`,
+      text:`Os dois que se confundem, um depois do outro, com a casa de referência. ${T.degreeInfo(confuse).feel}`,
+      play:() => seqPlayer([1,degree,confuse,degree], key, { beats:3 })() },
+    { title:'5 · Em outra tonalidade', text:'Mesmo grau, outra casa. Se tu reconhece aqui, reconheceu a função — não a posição.',
+      play:() => { key = randomKey(); toast(key.name); seqPlayer([1,degree,1], key, { beats:4 })(); } },
+    { title:'6 · No meio da música', text:'Uma progressão real terminando no grau. Sente ele chegando.',
+      play:() => { const p = T.rand(T.PROGRESSIONS.filter(p=>p.degrees.includes(degree)));
+        const idx = p.degrees.indexOf(degree);
+        seqPlayer(p.degrees.slice(0, idx+1), key, { beats:3 })();
+        toast(`${p.name} — parou no ${info.roman}`); } },
+  ];
+  app.innerHTML = `<div class="view">${header(`aula guiada · ${info.roman}`)}
+    <div class="degree-hero"><div class="roman">${info.roman}</div>
+      <h1 style="font-size:1.4rem">Aula guiada — ${info.name}</h1>
+      <p class="small">Faz os 6 passos ouvindo de verdade. Repete quantas vezes quiser, sem pressa.</p></div>
+    <div class="grid" style="margin-top:18px">
+      ${steps.map((st, i) => `<div class="card">
+        <h3>${st.title}</h3><p class="small" style="margin:7px 0 13px">${esc(st.text)}</p>
+        <button class="btn ${i===1?'primary':'ghost'} small-btn" data-step="${i}">▶ Ouvir</button>
+      </div>`).join('')}
+    </div>
+    <button class="btn primary block" id="guided-done" style="margin-top:20px">
+      Entendi o contraste — ir pra Fase 1 →</button>
+    <button class="btn ghost block" id="guided-back" style="margin-top:12px">‹ Voltar ao módulo</button>
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-step]').forEach(b =>
+    b.onclick = () => steps[Number(b.dataset.step)].play());
+  document.getElementById('guided-done').onclick = () => {
+    const c = courseState(degree);
+    if (c.stage === 0) { c.stage = 1; ST.save(); }
+    ST.markLearned(degree);
+    go('curso-treino', { degree, stage: 1 });
+  };
+  document.getElementById('guided-back').onclick = () => go('modulo', { degree });
+}
+
+// Treino de fase do curso: 10 perguntas, critério 8/10, erro toca contraste
+function viewCourseTraining() {
+  const degree = route.params.degree || 1;
+  const stage = route.params.stage || 1;
+  const info = T.degreeInfo(degree), confuse = COURSE_CONFUSE[degree];
+  const total = 10;
+  let idx = 0, score = 0, q = null, answered = false, qStart = 0;
+  const startedAt = Date.now();
+  const learnedPool = COURSE_ORDER.slice(0, COURSE_ORDER.indexOf(degree) + 1);
+
+  function genQ() {
+    const s = settings();
+    if (stage === 1) {
+      const key = Math.random() < 0.5 ? curKey() : randomKey();
+      const target = Math.random() < 0.6 ? degree : 1;
+      return { key, target, pool:[1, degree],
+        prompt:`É o ${info.roman} ou é a casa?`,
+        sub:`Casa de referência primeiro, depois o acorde — em ${key.name}.`,
+        play:() => seqPlayer([1, target], key, { beats:3 })() };
+    }
+    if (stage === 2) {
+      const key = randomKey();
+      const pool = [...new Set([1, degree, confuse])];
+      const target = Math.random() < 0.5 ? degree : T.rand(pool.filter(d=>d!==degree));
+      return { key, target, pool,
+        prompt:`Qual grau é esse? (${pool.map(d=>T.degreeInfo(d).roman).join(' · ')})`,
+        sub:`Casa primeiro, depois o acorde em ${key.name}.`,
+        play:() => seqPlayer([1, target], key, { beats:3 })() };
+    }
+    if (stage === 3) {
+      const key = randomKey();
+      const target = Math.random() < 0.45 ? degree : T.rand(learnedPool);
+      return { key, target, pool: learnedPool,
+        prompt:'Qual grau é esse?',
+        sub:`Entre os graus já estudados, em ${key.name}. Casa de referência primeiro.`,
+        play:() => seqPlayer([1, target], key, { beats:3 })() };
+    }
+    if (stage === 4) {
+      const key = randomKey();
+      const progs = T.PROGRESSIONS.filter(p => p.degrees.length >= 3);
+      const p = T.rand(progs);
+      const cut = 2 + Math.floor(Math.random() * (p.degrees.length - 1));
+      const heard = p.degrees.slice(0, Math.min(cut, p.degrees.length));
+      const target = heard[heard.length - 1];
+      return { key, target, pool: learnedPool.length >= 3 ? learnedPool : [1,4,5,6],
+        prompt:'Qual foi o último grau da progressão?',
+        sub:`${heard.length} acordes em ${key.name}. Ouve o caminho inteiro e foca onde ele pousou.`,
+        play:() => seqPlayer(heard, key, { beats:3 })() };
+    }
+    // fase 5: mundo real
+    const key = randomKey();
+    const instrument = T.rand(A.INSTRUMENTS).id;
+    const target = Math.random() < 0.4 ? degree : T.rand([1,2,3,4,5,6,7]);
+    const withAnchor = Math.random() < 0.6;
+    return { key, target, pool:[1,2,3,4,5,6,7],
+      prompt:'Qual grau é esse? Sem moleza.',
+      sub:`${key.name}, ${A.INSTRUMENTS.find(i=>i.id===instrument).name.toLowerCase()}${withAnchor ? ', casa de referência primeiro' : ', sem referência — só o acorde'}.`,
+      play:() => seqPlayer(withAnchor ? [1, target] : [target], key,
+        { beats:3, instrument, seventh: Math.random() < 0.5, inversions: true })() };
+  }
+
+  app.innerHTML = `<div class="view">${header(`curso · ${info.roman} · fase ${stage}`)}
+    <div class="row" style="justify-content:space-between">
+      <h1 style="font-size:1.3rem">Grau ${info.roman} · ${COURSE_STAGES[stage].name}</h1>
+      <span class="chip" id="ct-count"></span>
+    </div>
+    <div class="progress" style="margin:14px 0 6px"><div id="ct-bar" style="width:0%"></div></div>
+    <p class="tiny">Critério da fase: <strong style="color:var(--orange2)">8 de 10</strong> pra avançar.</p>
+    <div class="card" style="margin-top:14px">
+      <h2 id="ct-prompt" style="margin-top:0"></h2>
+      <p class="small" id="ct-sub"></p>
+      <div class="center" style="margin-top:8px">
+        <button class="play-orb" id="ct-play" aria-label="Ouvir">▶</button>
+        <p class="tiny">toca pra ouvir · pode repetir</p>
+      </div>
+      <div class="answers" id="ct-answers"></div>
+      <div id="ct-feedback"></div>
+      <button class="btn primary block" id="ct-next" style="margin-top:18px;display:none">Próxima →</button>
+    </div>
+    <button class="btn ghost block" id="ct-quit" style="margin-top:14px">Voltar ao módulo</button>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+
+  function renderQ() {
+    q = genQ(); answered = false; qStart = Date.now();
+    $('ct-count').textContent = `${idx+1} de ${total} · ${score} acertos`;
+    $('ct-bar').style.width = `${Math.round(100*idx/total)}%`;
+    $('ct-prompt').textContent = q.prompt;
+    $('ct-sub').textContent = q.sub;
+    $('ct-feedback').innerHTML = '';
+    $('ct-next').style.display = 'none';
+    $('ct-answers').innerHTML = q.pool.map(d =>
+      `<button class="answer" data-d="${d}"><span class="big">${T.degreeInfo(d).roman}</span>
+       <span class="sub">${d === 1 ? 'a casa' : T.degreeInfo(d).name}</span></button>`).join('');
+    $('ct-answers').querySelectorAll('.answer').forEach(b =>
+      b.onclick = () => answer(Number(b.dataset.d), b));
+    playQ();
+  }
+  function playQ() {
+    const orb = $('ct-play');
+    orb.classList.add('playing'); orb.textContent = '♫';
+    Promise.resolve(q.play()).then(() => { orb.classList.remove('playing'); orb.textContent = '↻'; });
+  }
+  $('ct-play').onclick = playQ;
+
+  function answer(chosen, btn) {
+    if (answered) return;
+    answered = true;
+    const correct = chosen === q.target;
+    if (correct) score++;
+    ST.recordAnswer({ degree: q.target, answered: chosen, correct,
+      ms: Date.now() - qStart, type: 'curso' });
+    $('ct-answers').querySelectorAll('.answer').forEach(b => {
+      b.disabled = true;
+      const d = Number(b.dataset.d);
+      if (d === q.target) b.classList.add(b === btn ? 'correct' : 'reveal');
+      else if (b === btn) b.classList.add('wrong');
+    });
+    const t = T.degreeInfo(q.target);
+    $('ct-feedback').innerHTML = `<div class="feedback ${correct ? 'good' : 'bad'}">
+      <strong>${correct ? `✓ É o ${t.roman}.` : `✗ Era o ${t.roman}, não o ${T.degreeInfo(chosen).roman}.`}</strong>
+      <p style="margin-top:6px">${esc(t.feel)}</p>
+      <div class="row" style="margin-top:12px">
+        ${correct
+          ? `<button class="btn ghost small-btn" id="ct-again">▶ I → ${t.roman} de novo</button>`
+          : `<button class="btn ghost small-btn" id="ct-contrast">
+               ▶ Ouvir a diferença: ${T.degreeInfo(chosen).roman} × ${t.roman}</button>`}
+      </div></div>`;
+    const again = $('ct-again'), contrast = $('ct-contrast');
+    if (again) again.onclick = () => seqPlayer([1, q.target], q.key, { beats:3 })();
+    if (contrast) contrast.onclick = () =>
+      seqPlayer([1, chosen, q.target, chosen, q.target], q.key, { beats:3 })();
+    $('ct-next').style.display = 'block';
+    $('ct-next').textContent = idx + 1 >= total ? 'Ver resultado →' : 'Próxima →';
+    $('ct-count').textContent = `${idx+1} de ${total} · ${score} acertos`;
+  }
+  $('ct-next').onclick = () => { idx++; idx >= total ? finish() : renderQ(); };
+  $('ct-quit').onclick = () => go('modulo', { degree });
+
+  function finish() {
+    stopAudio();
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
+    ST.recordSession({ type:`Curso ${info.roman} fase ${stage}`, seconds, correct: score, total });
+    const c = courseState(degree);
+    c.best[stage] = Math.max(c.best[stage] || 0, score);
+    const passed = score >= 8;
+    let advanced = false, masteredNow = false;
+    if (passed && stage >= c.stage) {
+      if (stage === 5) { if (!c.mastered) masteredNow = true; c.mastered = true; }
+      else { c.stage = stage + 1; advanced = true; }
+    }
+    ST.save();
+    const nextDegree = COURSE_ORDER[COURSE_ORDER.indexOf(degree) + 1];
+    app.innerHTML = `<div class="view">${header(`curso · ${info.roman}`)}
+      <div class="card center" style="padding:36px 22px">
+        <div class="stat-num" style="font-size:3.2rem">${score}/${total}</div>
+        <h2 style="margin-top:6px">${masteredNow ? `Grau ${info.roman} dominado! 🏆`
+          : passed ? `Fase ${stage} vencida. 🎉`
+          : score >= 6 ? 'Perto. O contraste tá quase entrando.'
+          : 'Ainda não — e tá tudo bem, é assim que se constrói.'}</h2>
+        <p>${masteredNow
+          ? `Tu reconhece o ${info.roman} em qualquer tonalidade, timbre e contexto.${nextDegree ? ` Próximo da fila: grau ${T.degreeInfo(nextDegree).roman}.` : ' Curso completo — agora é aplicar nos Caminhos de Ouvido.'}`
+          : passed ? `Critério batido. Próxima: Fase ${stage+1} · ${COURSE_STAGES[stage+1].name}.`
+          : `Precisa de 8/10 pra avançar. Repete a fase — os exercícios mudam, e cada erro tocou o contraste pra teu ouvido registrar.`}</p>
+        <div class="row" style="justify-content:center;margin-top:22px">
+          ${masteredNow && nextDegree
+            ? `<button class="btn primary" id="ct-next-degree">Começar o grau ${T.degreeInfo(nextDegree).roman} →</button>`
+            : passed
+              ? `<button class="btn primary" id="ct-next-stage">Fase ${stage+1} →</button>`
+              : `<button class="btn primary" id="ct-retry">Repetir a fase</button>`}
+          <button class="btn ghost" id="ct-module">Mapa do módulo</button>
+          <button class="btn ghost" id="ct-course">Curso</button>
+        </div>
+      </div></div>`;
+    bindHeader();
+    const nd = document.getElementById('ct-next-degree');
+    if (nd) nd.onclick = () => go('modulo', { degree: nextDegree });
+    const ns = document.getElementById('ct-next-stage');
+    if (ns) ns.onclick = () => go('curso-treino', { degree, stage: stage + 1 });
+    const rt = document.getElementById('ct-retry');
+    if (rt) rt.onclick = () => go('curso-treino', { degree, stage });
+    document.getElementById('ct-module').onclick = () => go('modulo', { degree });
+    document.getElementById('ct-course').onclick = () => go('curso');
+  }
+  renderQ();
 }
