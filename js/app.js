@@ -76,7 +76,8 @@ function render() {
   const views = { inicio:viewHome, trilha:viewTrail, licao:viewLesson, treinar:viewTrain,
     exercicio:viewExercise, caminho:viewPath, curso:viewCourse, modulo:viewModule,
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
-    diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
+    diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation,
+    absoluto:viewAbsolute, ritmo:viewRhythm, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
   (views[route.name] || viewHome)();
   const h = app.querySelector('h1');
   if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; }
@@ -341,6 +342,10 @@ const EXERCISES = [
   { type:'interval',     ico:'↕', title:'Intervalos', desc:'Distância entre duas notas, sem precisar do nome delas.' },
   { type:'bass',         ico:'𝄢', title:'Ouvido de baixo', desc:'Segue a fundamental: que grau o baixo tá marcando?' },
   { type:'cadence',      ico:'⛪', title:'Cadências', desc:'Perfeita, plagal, enganosa ou meia — como a frase termina?' },
+  { type:'absoluto', ico:'🎯', title:'Ouvido Absoluto Artificial', desc:'Memória de altura sem referência: nota isolada, qualquer oitava e timbre, nível por nível.' },
+  { type:'acordes', ico:'🎹', title:'Qualidade de acordes', desc:'Maior, menor, diminuto, aumentado e sétimas — só pela cor.' },
+  { type:'escalas', ico:'🪜', title:'Escalas e modos', desc:'Maior, menores, dórico, mixolídio e pentatônicas pelo ouvido.' },
+  { type:'ritmo', ico:'🥁', title:'Ritmo: toca de volta', desc:'Ouve o padrão de batidas e repete no tambor, no tempo.' },
   { type:'dictation', ico:'✍️', title:'Ditado melódico cantado', desc:'Ouve a frase e canta de volta nota por nota. O coração da formação auditiva clássica.' },
   { type:'sing', ico:'🎤', title:'Canta a fundamental', desc:'Ouve o grau, canta a nota e o app mede tua afinação. Voz e ouvido treinam juntos.' },
   { type:'custom',       ico:'✎', title:'Modo personalizado', desc:'Monta tua progressão, escolhe tonalidade, graus e timbre.' },
@@ -368,6 +373,8 @@ function viewTrain() {
     if (b.dataset.ex === 'custom') go('personalizado');
     else if (b.dataset.ex === 'sing') go('cantar');
     else if (b.dataset.ex === 'dictation') go('ditado');
+    else if (b.dataset.ex === 'absoluto') go('absoluto');
+    else if (b.dataset.ex === 'ritmo') go('ritmo');
     else go('exercicio', { type: b.dataset.ex });
   });
 }
@@ -600,6 +607,7 @@ const GENERATORS = {
   compare: genCompare, function: genFunction, recognition: () => genRecognition(),
   application: () => genRecognition(Math.random() < 0.6 ? 'louvor' : 'pop'),
   anticipation: genAnticipation, interval: genInterval, bass: genBass, cadence: genCadence,
+  acordes: genChordQuality, escalas: genScale,
 };
 const EXERCISE_TITLES = Object.fromEntries(EXERCISES.map(e => [e.type, e.title]));
 EXERCISE_TITLES['degree-focus'] = 'Reconhecer o grau';
@@ -2406,4 +2414,299 @@ function viewDictation() {
     if (route.name !== 'ditado') { cleanup(); obs.disconnect(); }
   });
   obs.observe(app, { childList: true });
+}
+
+// ---------- QUALIDADE DE ACORDES + ESCALAS (passando o Ouvido Perfeito) ----------
+const CHORD_QUALITIES = [
+  { id:'maj', name:'Maior', iv:[0,4,7], feel:'Brilho e repouso — a tríade da casa.' },
+  { id:'min', name:'Menor', iv:[0,3,7], feel:'Sombra e emoção — terça menor muda tudo.' },
+  { id:'dim', name:'Diminuto', iv:[0,3,6], feel:'Tensão instável, pede resolução urgente.' },
+  { id:'aug', name:'Aumentado', iv:[0,4,8], feel:'Flutuando, sem chão — quinta aumentada.' },
+  { id:'maj7', name:'7M (maior com sétima)', iv:[0,4,7,11], feel:'Sofisticação suave, cor de bossa e louvor moderno.' },
+  { id:'dom7', name:'7 (dominante)', iv:[0,4,7,10], feel:'Tensão que puxa pra resolver — o V7.' },
+  { id:'min7', name:'m7 (menor com sétima)', iv:[0,3,7,10], feel:'Melancolia confortável, ii e vi com cor.' },
+  { id:'m7b5', name:'m7♭5 (meio-diminuto)', iv:[0,3,6,10], feel:'Tensão elegante, o vii do campo maior com sétima.' },
+];
+function genChordQuality() {
+  const root = 48 + Math.floor(Math.random() * 17);
+  const q = T.rand(CHORD_QUALITIES);
+  const others = T.shuffle(CHORD_QUALITIES.filter(x => x.id !== q.id)).slice(0, 3);
+  const options = T.shuffle([q, ...others]);
+  const instrument = T.rand(['piano','guitar','organ']);
+  return {
+    prompt: 'Que qualidade de acorde é essa?',
+    sub: `Fundamental em ${T.midiName(root)}, sem tonalidade de referência — só a cor do acorde.`,
+    play: () => { A.ensureCtx(); stopAudio();
+      A.playChord({ notes: q.iv.map(i => root + i), bass: root - 12 },
+        { instrument, dur: 2.2 }); },
+    answers: options.map(o => ({ value: o.id, label: o.name })),
+    correct: [q.id],
+    explain: () => `Era ${q.name} de ${T.midiName(root)}. ${q.feel}`,
+    record: {},
+  };
+}
+const SCALES = [
+  { id:'maior', name:'Maior', iv:[0,2,4,5,7,9,11,12], feel:'A escala da casa: brilho e ordem.' },
+  { id:'menor-natural', name:'Menor natural', iv:[0,2,3,5,7,8,10,12], feel:'Tristeza pura, sem sensível puxando.' },
+  { id:'menor-harmonica', name:'Menor harmônica', iv:[0,2,3,5,7,8,11,12], feel:'O salto exótico entre ♭6 e 7 — som de hino menor e música cigana.' },
+  { id:'menor-melodica', name:'Menor melódica', iv:[0,2,3,5,7,9,11,12], feel:'Menor subindo com luz: 6 e 7 maiores.' },
+  { id:'dorico', name:'Dórico', iv:[0,2,3,5,7,9,10,12], feel:'Menor com esperança — o modo do groove e do louvor moderno.' },
+  { id:'mixolidio', name:'Mixolídio', iv:[0,2,4,5,7,9,10,12], feel:'Maior com ♭7: som de rock, forró e dominante eterno.' },
+  { id:'penta-maior', name:'Pentatônica maior', iv:[0,2,4,7,9,12], feel:'Cinco notas que nunca erram — country, pop, louvor.' },
+  { id:'penta-menor', name:'Pentatônica menor', iv:[0,3,5,7,10,12], feel:'A escala do blues e do solo de guitarra.' },
+];
+function genScale() {
+  const root = 55 + Math.floor(Math.random() * 10);
+  const sc = T.rand(SCALES);
+  const others = T.shuffle(SCALES.filter(x => x.id !== sc.id)).slice(0, 3);
+  const options = T.shuffle([sc, ...others]);
+  return {
+    prompt: 'Que escala/modo é esse?',
+    sub: `Subindo e descendo a partir de ${T.midiName(root)}. Presta atenção nos graus 3, 6 e 7 — é lá que mora a diferença.`,
+    play: () => { A.ensureCtx(); stopAudio();
+      const seq = [...sc.iv, ...[...sc.iv].reverse().slice(1)];
+      seq.forEach((iv, i) => A.playNote(root + iv,
+        { instrument:'piano', when: A.now() + 0.05 + i * 0.34, dur: 0.8 }));
+      return sleep(seq.length * 340 + 400); },
+    answers: options.map(o => ({ value: o.id, label: o.name })),
+    correct: [sc.id],
+    explain: () => `Era ${sc.name} de ${T.midiName(root)}. ${sc.feel}`,
+    record: {},
+  };
+}
+
+// ---------- OUVIDO ABSOLUTO ARTIFICIAL ----------
+const AP_LEVELS = [
+  { pool:[0,6], name:'Dó × Fá#', desc:'O contraste máximo: trítono. Duas cores opostas pra memória ancorar.' },
+  { pool:[0,6,7,5], name:'+ Sol e Fá', desc:'Quatro notas: as âncoras do violão e do teclado.' },
+  { pool:[0,6,7,5,2,9], name:'+ Ré e Lá', desc:'Seis notas — metade do mapa cromático.' },
+  { pool:[0,6,7,5,2,9,4,11], name:'+ Mi e Si', desc:'Todas as notas naturais. O esqueleto completo.' },
+  { pool:[0,6,7,5,2,9,4,11,1,8], name:'+ Dó# e Sol#', desc:'Entram os sustenidos — confusão começa de verdade.' },
+  { pool:[0,1,2,3,4,5,6,7,8,9,10,11], name:'As 12 notas', desc:'Mapa cromático inteiro, qualquer oitava, qualquer timbre.' },
+];
+function viewAbsolute() {
+  const ap = ST.S().absolute;
+  let level = Math.min(ap.level, AP_LEVELS.length);
+  let idx = 0, score = 0, target = null, answered = false;
+  const total = 12, startedAt = Date.now();
+  const pool = () => AP_LEVELS[level - 1].pool;
+  app.innerHTML = `<div class="view">${header('ouvido absoluto artificial')}
+    <section class="hero">
+      <h1>Ouvido Absoluto<br><span class="orange">Artificial</span></h1>
+      <p>Memória de altura construída por treino: nota isolada, <strong style="color:var(--text)">sem referência</strong>,
+      oitava e timbre mudando pra tu não colar em intervalo. Método da aprendizagem de
+      categorias com feedback imediato — o protocolo que estudos com adultos (Van Hedger e
+      colegas, 2019) mostraram funcionar. Honestidade: adulto raramente chega ao ouvido
+      absoluto de nascença, mas memória de nota forte é totalmente treinável.</p>
+      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    </section>
+    <div class="grid" style="margin-top:16px">
+      ${AP_LEVELS.map((l, i) => `<button class="menu-item" data-ap-level="${i+1}"
+          style="--accent:${i+1 === level ? '#ff7a1a' : i+1 < ap.level ? '#34d399' : '#555'}">
+        <div class="ico">${i+1 < ap.level ? '✓' : i+1}</div>
+        <div style="flex:1"><h3>Nível ${i+1} · ${l.name}
+          ${ap.best[i+1] != null ? `<span class="teal">· melhor ${ap.best[i+1]}/12</span>` : ''}</h3>
+        <p>${l.desc}</p></div><span class="arrow">›</span></button>`).join('')}
+    </div>
+    <div class="card center" id="ap-stage" style="margin-top:16px;padding:28px 20px;display:none">
+      <div class="stat-label" id="ap-status"></div>
+      <div class="timer-big" id="ap-note" style="min-height:1.2em">?</div>
+      <p class="small" id="ap-hint">Ouve a cor da nota, não a distância da anterior.
+      Se precisar, canta ela baixinho e sente onde ela mora na tua voz.</p>
+      <div class="center" style="margin-top:10px">
+        <button class="play-orb" id="ap-play" aria-label="Ouvir nota">▶</button>
+      </div>
+      <div class="answers" id="ap-answers"></div>
+      <div id="ap-feedback"></div>
+      <button class="btn primary block" id="ap-next" style="margin-top:18px;display:none">Próxima nota →</button>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Teu mapa de notas</h3>
+      <div class="answers" style="grid-template-columns:repeat(auto-fit,minmax(78px,1fr));margin-top:14px">
+        ${T.NOTE_NAMES.map((n, pc) => {
+          const s = ap.stats[pc];
+          const pct = s && s.seen ? Math.round(100 * s.correct / s.seen) : null;
+          return `<div class="answer" style="cursor:default">
+            <span class="big" style="font-size:1.15rem">${n}</span>
+            <span class="sub">${pct == null ? 'não treinada' : pct + '% · ' + s.correct + '/' + s.seen}</span></div>`;
+        }).join('')}
+      </div>
+      <p class="tiny" style="margin-top:12px">Protocolo que funciona: sessões curtas todo dia,
+      sem tentar adivinhar por intervalo, avançando de nível só com 10/12.
+      Nota que tu sempre erra vira tua âncora pessoal — canta ela todo dia no mesmo lugar.</p>
+    </div>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  let currentMidi = 60, currentInstrument = 'piano';
+  function playTarget() {
+    A.ensureCtx(); stopAudio();
+    A.playNote(currentMidi, { instrument: currentInstrument, dur: 1.8, gain: 1.15 });
+    const orb = $('ap-play');
+    orb.classList.add('playing'); orb.textContent = '♫';
+    setTimeout(() => { orb.classList.remove('playing'); orb.textContent = '↻'; }, 1500);
+  }
+  function renderQ() {
+    answered = false;
+    target = T.rand(pool());
+    currentMidi = 48 + target + 12 * Math.floor(Math.random() * 3); // 3 oitavas
+    if (currentMidi > 79) currentMidi -= 12;
+    currentInstrument = T.rand(['piano','guitar','organ','strings']);
+    $('ap-status').textContent =
+      `Nível ${level} · nota ${idx+1} de ${total} · ${score} acertos · critério 10/12`;
+    $('ap-note').textContent = '?';
+    $('ap-feedback').innerHTML = '';
+    $('ap-next').style.display = 'none';
+    $('ap-answers').innerHTML = [...pool()].sort((a,b)=>a-b).map(pc =>
+      `<button class="answer" data-pc="${pc}"><span class="big">${T.NOTE_NAMES[pc]}</span>
+       <span class="sub">${T.NOTE_SHORT[pc]}</span></button>`).join('');
+    $('ap-answers').querySelectorAll('.answer').forEach(b =>
+      b.onclick = () => answer(Number(b.dataset.pc), b));
+    playTarget();
+  }
+  function answer(pc, btn) {
+    if (answered) return;
+    answered = true;
+    const correct = pc === target;
+    if (correct) score++;
+    const st = ap.stats[target] ||= { seen: 0, correct: 0 };
+    st.seen++; if (correct) st.correct++;
+    ST.save();
+    $('ap-answers').querySelectorAll('.answer').forEach(b => {
+      b.disabled = true;
+      const v = Number(b.dataset.pc);
+      if (v === target) b.classList.add(b === btn ? 'correct' : 'reveal');
+      else if (b === btn) b.classList.add('wrong');
+    });
+    $('ap-note').textContent = T.NOTE_NAMES[target];
+    const dist = Math.min(Math.abs(pc - target), 12 - Math.abs(pc - target));
+    $('ap-feedback').innerHTML = `<div class="feedback ${correct ? 'good' : 'bad'}">
+      <strong>${correct ? `✓ ${T.NOTE_NAMES[target]}. Essa cor já é tua.`
+        : `Era ${T.NOTE_NAMES[target]}, tu disse ${T.NOTE_NAMES[pc]}${dist === 1 ? ' — meio tom de distância, quase.' : '.'}`}</strong>
+      <p style="margin-top:6px">${correct
+        ? 'Guarda a sensação física dessa nota: onde ela vibra na garganta quando tu canta junto.'
+        : `Canta o ${T.NOTE_NAMES[target]} junto com a repetição e associa com uma música tua que começa nessa nota — âncora pessoal vale mais que truque.`}</p>
+      <button class="btn ghost small-btn" id="ap-replay" style="margin-top:10px">
+        ▶ Ouvir o ${T.NOTE_NAMES[target]} de novo</button></div>`;
+    document.getElementById('ap-replay').onclick = playTarget;
+    $('ap-next').style.display = 'block';
+    $('ap-next').textContent = idx + 1 >= total ? 'Ver resultado →' : 'Próxima nota →';
+  }
+  function finish() {
+    ap.best[level] = Math.max(ap.best[level] || 0, score);
+    const passed = score >= 10;
+    if (passed && level === ap.level && ap.level < AP_LEVELS.length) ap.level++;
+    ST.save();
+    ST.recordSession({ type:`Ouvido Absoluto Artificial nível ${level}`,
+      seconds: Math.round((Date.now() - startedAt) / 1000), correct: score, total });
+    $('ap-status').textContent = 'Sessão encerrada';
+    $('ap-note').textContent = `${score}/${total}`;
+    $('ap-answers').innerHTML = '';
+    $('ap-feedback').innerHTML = `<div class="feedback ${passed ? 'good' : 'bad'}">
+      <strong>${passed
+        ? (level < AP_LEVELS.length ? `Nível ${level} vencido! 🎉 Próximo: ${AP_LEVELS[level].name}.`
+           : 'As 12 notas dominadas nesta sessão. Isso é memória de altura de verdade. 🏆')
+        : 'Ainda não — e é normal: categoria nova leva dias pra assentar.'}</strong>
+      <p style="margin-top:6px">${passed
+        ? 'Mantém sessões curtas diárias nos níveis anteriores pra não enferrujar as âncoras.'
+        : 'Repete o nível amanhã, não em maratona hoje: o sono consolida categoria. 5 minutos por dia vencem 1 hora por semana.'}</p></div>`;
+    $('ap-next').style.display = 'block';
+    $('ap-next').textContent = passed && level < AP_LEVELS.length
+      ? `Ir pro nível ${level + 1} →` : 'Treinar de novo';
+    $('ap-next').onclick = () => go('absoluto');
+  }
+  $('ap-play').onclick = playTarget;
+  $('ap-next').onclick = () => { idx++; idx >= total ? finish() : renderQ(); };
+  app.querySelectorAll('[data-ap-level]').forEach(b => b.onclick = () => {
+    level = Number(b.dataset.apLevel); idx = 0; score = 0;
+    $('ap-stage').style.display = 'block';
+    $('ap-stage').scrollIntoView({ behavior: 'smooth' });
+    renderQ();
+  });
+}
+
+// ---------- RITMO: ouve e toca de volta ----------
+function viewRhythm() {
+  let pattern = [], taps = [], round = 0, hits = 0, level = 1, accepting = false;
+  const slotMs = 420;
+  app.innerHTML = `<div class="view">${header('treino de ritmo')}
+    <section class="hero">
+      <h1>Ritmo: ouve e<br><span class="orange">toca de volta</span></h1>
+      <p>Um padrão de batidas toca; tu repete tocando no botão grande, no mesmo tempo.
+      Começa com 3 batidas e cresce. Ouvido rítmico é metade de tocar junto sem atravessar.</p>
+      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    </section>
+    <div class="card center" style="margin-top:16px;padding:28px 20px">
+      <div class="stat-label" id="rh-status">Pronto quando tu tiver</div>
+      <div class="seq" id="rh-slots" style="min-height:60px"></div>
+      <button class="play-orb" id="rh-pad" aria-label="Tocar batida"
+        style="width:150px;height:150px;font-size:2.6rem">🥁</button>
+      <p class="small" id="rh-hint">Primeiro ouve o padrão inteiro. Depois o tambor libera e tu repete.</p>
+      <div id="rh-feedback"></div>
+      <button class="btn primary block" id="rh-start" style="margin-top:18px">▶ Ouvir o padrão</button>
+    </div>
+    <p class="tiny center" style="margin-top:14px" id="rh-score"></p>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  const click = (when = 0, high = false) =>
+    A.playNote(high ? 96 : 84, { instrument:'piano', when: A.now() + when, dur: 0.18, gain: 1.2 });
+  function renderSlots(showPattern = false) {
+    $('rh-slots').innerHTML = Array.from({length: 8}, (_, i) =>
+      `<div class="slot" style="min-width:38px;padding:12px 2px;font-size:1rem;
+        ${showPattern && pattern.includes(i) ? 'border-style:solid;border-color:var(--orange);color:var(--orange2)' : ''}">
+        ${showPattern ? (pattern.includes(i) ? '●' : '·') : (i % 2 === 0 ? '|' : '·')}
+        <small>${i % 2 === 0 ? (i/2 + 1) : 'e'}</small></div>`).join('');
+  }
+  async function newRound() {
+    round++; taps = []; accepting = false;
+    const n = Math.min(3 + level - 1, 6);
+    const slots = new Set([0]);
+    while (slots.size < n) slots.add(Math.floor(Math.random() * 8));
+    pattern = [...slots].sort((a,b) => a-b);
+    $('rh-feedback').innerHTML = '';
+    $('rh-start').disabled = true;
+    $('rh-status').textContent = `Padrão ${round} · ${n} batidas · nível ${level} — ouvindo…`;
+    renderSlots(false);
+    A.ensureCtx(); stopAudio();
+    click(0, true); // referência do tempo 1
+    await sleep(650);
+    pattern.forEach(s => click(s * slotMs / 1000, s === 0));
+    await sleep(8 * slotMs + 500);
+    accepting = true;
+    $('rh-status').textContent = 'Tua vez: repete o padrão no tambor 🥁';
+    $('rh-hint').textContent = `Toca ${n} batidas nos lugares certos. Começa quando quiser — o primeiro toque marca teu tempo 1.`;
+  }
+  $('rh-pad').onclick = () => {
+    A.ensureCtx(); click(0, taps.length === 0);
+    if (!accepting) return;
+    taps.push(Date.now());
+    if (taps.length >= pattern.length) judge();
+  };
+  function judge() {
+    accepting = false;
+    $('rh-start').disabled = false;
+    $('rh-start').textContent = '▶ Próximo padrão';
+    const t0 = taps[0];
+    const expected = pattern.map(s => (s - pattern[0]) * slotMs);
+    const got = taps.map(t => t - t0);
+    const errors = expected.map((e, i) => Math.abs(got[i] - e));
+    const good = errors.filter(e => e < 190).length;
+    const perfect = good === pattern.length;
+    if (perfect) { hits++; if (hits >= 2 && level < 4) { level++; hits = 0;
+      toast(`Nível ${level} de ritmo! Mais batidas no padrão.`); } }
+    else hits = 0;
+    ST.recordSession({ type:'Ritmo', seconds: 30, correct: good, total: pattern.length });
+    renderSlots(true);
+    $('rh-status').textContent = perfect ? 'Padrão perfeito! 🥁' : `${good} de ${pattern.length} batidas no lugar`;
+    $('rh-feedback').innerHTML = `<div class="feedback ${perfect ? 'good' : 'bad'}">
+      <strong>${perfect ? 'Tempo firme, igual metrônomo humano.'
+        : 'Olha o padrão aceso acima: onde tinha ● era batida.'}</strong>
+      <p style="margin-top:6px">${perfect
+        ? 'Sobe o nível: mais batidas, mesmo andamento. Ritmo se treina contando por dentro — 1 e 2 e 3 e 4 e.'
+        : `Maior desvio: ${Math.round(Math.max(...errors))} ms. Conta "1 e 2 e 3 e 4 e" em voz alta enquanto ouve — a contagem ancora o padrão.`}</p></div>`;
+    $('rh-score').textContent = `Nível ${level} · 2 padrões perfeitos seguidos sobem o nível.`;
+  }
+  $('rh-start').onclick = newRound;
+  renderSlots(false);
 }

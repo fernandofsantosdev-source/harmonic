@@ -15,6 +15,7 @@ const defaultState = () => ({
   days: {},                // 'YYYY-MM-DD': segundos treinados
   learned: [],             // graus já apresentados na trilha
   stage: 1,                // etapa atual da trilha
+  absolute: { level: 1, stats: {}, best: {} }, // ouvido absoluto artificial
   profile: null,           // diagnóstico do ouvido {date, level, overall, skills, degrees, goal}
   course: {},              // grau: {stage, best:{fase:acertos}, mastered}
   custom: [],              // progressões criadas {name, degrees, keyId}
