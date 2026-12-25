@@ -1,5 +1,5 @@
 // HARMONIC — offline com atualização: serve do cache e revalida em segundo plano
-const CACHE = 'harmonic-v9';
+const CACHE = 'harmonic-v10';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/theory.js',
   'js/audio.js', 'js/store.js', 'js/paths.js', 'icon.svg', 'icon-192.png',
   'icon-512.png', 'manifest.webmanifest'];

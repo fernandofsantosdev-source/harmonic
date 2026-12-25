@@ -78,7 +78,7 @@ function render() {
     exercicio:viewExercise, caminho:viewPath, curso:viewCourse, modulo:viewModule,
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
     diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation,
-    absoluto:viewAbsolute, ritmo:viewRhythm, diario:viewDaily, estatisticas:viewStats, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
+    absoluto:viewAbsolute, ritmo:viewRhythm, diario:viewDaily, estatisticas:viewStats, leitura:viewSightSinging, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
   (views[route.name] || viewHome)();
   const h = app.querySelector('h1');
   if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; }
@@ -349,6 +349,14 @@ const EXERCISES = [
   { type:'interval',     ico:'↕', title:'Intervalos', desc:'Distância entre duas notas, sem precisar do nome delas.' },
   { type:'bass',         ico:'𝄢', title:'Ouvido de baixo', desc:'Segue a fundamental: que grau o baixo tá marcando?' },
   { type:'cadence',      ico:'⛪', title:'Cadências', desc:'Perfeita, plagal, enganosa ou meia — como a frase termina?' },
+  { type:'leitura', ico:'🎼', title:'Leitura cantada', desc:'Vê os graus e canta sem ouvir antes. Audiation: ouvir por dentro.' },
+  { type:'inversoes', ico:'🔄', title:'Inversões', desc:'Estado fundamental, 1ª ou 2ª inversão — o baixo entrega.' },
+  { type:'tensoes', ico:'✨', title:'Tensões e extensões', desc:'sus2, sus4, add9, 9, 7M(9), m9, 6 — a cor por cima da tríade.' },
+  { type:'modulacao', ico:'⬆️', title:'Modulação', desc:'O refrão subiu meio tom, um tom ou é pegadinha?' },
+  { type:'melodia', ico:'🎵', title:'Melodia sobre harmonia', desc:'Que grau é a nota cantando por cima do acorde?' },
+  { type:'afinacao', ico:'🎚️', title:'Afinação fina', desc:'Nota alta, baixa ou no centro — ouvido de quem afina.' },
+  { type:'bpm', ico:'⏱️', title:'Estimar BPM', desc:'Quantos batimentos por minuto tem esse clique?' },
+  { type:'eq', ico:'🎛️', title:'Golden ears: frequências', desc:'Que faixa foi reforçada no ruído? Ouvido de estúdio.' },
   { type:'menor', ico:'🌑', title:'Campo menor', desc:'i, III, iv, V, VI, VII: sofrência, hino menor e descida andaluza pelo ouvido.' },
   { type:'absoluto', ico:'🎯', title:'Ouvido Absoluto Artificial', desc:'Memória de altura sem referência: nota isolada, qualquer oitava e timbre, nível por nível.' },
   { type:'acordes', ico:'🎹', title:'Qualidade de acordes', desc:'Maior, menor, diminuto, aumentado e sétimas — só pela cor.' },
@@ -383,6 +391,7 @@ function viewTrain() {
     else if (b.dataset.ex === 'dictation') go('ditado');
     else if (b.dataset.ex === 'absoluto') go('absoluto');
     else if (b.dataset.ex === 'ritmo') go('ritmo');
+    else if (b.dataset.ex === 'leitura') go('leitura');
     else go('exercicio', { type: b.dataset.ex });
   });
 }
@@ -616,6 +625,8 @@ const GENERATORS = {
   application: () => genRecognition(Math.random() < 0.6 ? 'louvor' : 'pop'),
   anticipation: genAnticipation, interval: genInterval, bass: genBass, cadence: genCadence,
   acordes: genChordQuality, escalas: genScale, menor: genMinorRecognition,
+  inversoes: genInversion, tensoes: genTension, modulacao: genModulation,
+  melodia: genMelodyOverHarmony, afinacao: genTuning, bpm: genBpm, eq: genEq,
 };
 const EXERCISE_TITLES = Object.fromEntries(EXERCISES.map(e => [e.type, e.title]));
 EXERCISE_TITLES['degree-focus'] = 'Reconhecer o grau';
@@ -2891,4 +2902,316 @@ function viewStats() {
   bindHeader();
   const sc = document.getElementById('stats-conf');
   if (sc) sc.onclick = () => go('exercicio', { type:'confusion', a: confs[0].a, b: confs[0].b });
+}
+
+// ---------- OUVIDO DE MÚSICO: inversões, tensões, modulação, melodia, afinação, BPM, EQ ----------
+function genInversion() {
+  const root = 53 + Math.floor(Math.random() * 12);
+  const minor = Math.random() < 0.4;
+  const triad = minor ? [0,3,7] : [0,4,7];
+  const inv = Math.floor(Math.random() * 3);
+  const notes = triad.map(i => root + i);
+  const rotated = [...notes.slice(inv), ...notes.slice(0, inv).map(n => n + 12)];
+  const bassNote = notes[inv] - 12;
+  const names = ['Estado fundamental', '1ª inversão', '2ª inversão'];
+  const bassNames = ['fundamental no baixo', 'terça no baixo', 'quinta no baixo'];
+  return {
+    prompt: 'Que inversão é essa?',
+    sub: `Acorde de ${T.midiName(root)} ${minor ? 'menor' : 'maior'}. O segredo tá no baixo: quem tá embaixo manda na sensação.`,
+    play: () => { A.ensureCtx(); stopAudio();
+      A.playChord({ notes: rotated, bass: bassNote }, { instrument:'piano', dur: 2.4 }); },
+    answers: names.map((n,i) => ({ value:i, label:n, sub:bassNames[i] })),
+    correct: [inv],
+    explain: () => `Era ${names[inv].toLowerCase()} — ${bassNames[inv]} (${T.midiName(notes[inv])}). ` +
+      (inv === 0 ? 'Baixo e fundamental juntos: máximo repouso.'
+        : inv === 1 ? 'Terça no baixo: o acorde anda, sensação de passagem — I/3–IV é clássico de hino.'
+        : 'Quinta no baixo: instável, pede resolução — o I/5 antes do V no final do hino.'),
+    record: {},
+  };
+}
+const TENSIONS = [
+  { id:'sus2', name:'sus2', iv:[0,2,7], feel:'Aberto e flutuante, sem terça pra dizer maior/menor.' },
+  { id:'sus4', name:'sus4', iv:[0,5,7], feel:'Suspenso pedindo pra cair na terça — o acorde da espera no louvor.' },
+  { id:'add9', name:'add9', iv:[0,4,7,14], feel:'Brilho moderno por cima da tríade, cor de adoração contemporânea.' },
+  { id:'9', name:'9 (dominante com nona)', iv:[0,4,7,10,14], feel:'Tensão rica de jazz e bossa, V9 resolvendo.' },
+  { id:'maj9', name:'7M(9)', iv:[0,4,7,11,14], feel:'Sofisticação total: bossa, neo-soul, louvor refinado.' },
+  { id:'min9', name:'m9', iv:[0,3,7,10,14], feel:'Melancolia chique, ii9 de bossa.' },
+  { id:'6', name:'6 (maior com sexta)', iv:[0,4,7,9], feel:'Doçura vintage, final de samba e bossa.' },
+  { id:'min6', name:'m6', iv:[0,3,7,9], feel:'Menor com luz estranha, cor de tango e jazz manouche.' },
+];
+function genTension() {
+  const root = 48 + Math.floor(Math.random() * 14);
+  const q = T.rand(TENSIONS);
+  const others = T.shuffle(TENSIONS.filter(x => x.id !== q.id)).slice(0, 3);
+  return {
+    prompt: 'Que tensão/extensão é essa?',
+    sub: `Fundamental em ${T.midiName(root)}. Ouve a nota que sobra por cima da tríade — ela é a assinatura.`,
+    play: () => { A.ensureCtx(); stopAudio();
+      A.playChord({ notes: q.iv.map(i => root + i), bass: root - 12 },
+        { instrument: T.rand(['piano','guitar']), dur: 2.4 }); },
+    answers: T.shuffle([q, ...others]).map(o => ({ value:o.id, label:o.name })),
+    correct: [q.id],
+    explain: () => `Era ${T.midiName(root)}${q.name}. ${q.feel}`,
+    record: {},
+  };
+}
+function genModulation() {
+  const key = randomKey();
+  const shift = T.rand([0, 1, 1, 2, -2]);
+  const prog = [1,4,5,1];
+  const playProg = (tonic, when0) => {
+    const k = { ...key, tonic };
+    prog.forEach((d, i) => {
+      const ch = T.chordFor(k, d);
+      A.playChord(ch, { when: when0 + i * 1.15, dur: 1.2, instrument:'piano' });
+    });
+  };
+  const labels = { '0':'Não mudou de tom', '1':'Subiu meio tom', '2':'Subiu um tom', '-2':'Desceu um tom' };
+  return {
+    prompt: 'O refrão repetiu… mudou de tom?',
+    sub: `Primeira vez em ${key.name}. A segunda é a subida clássica do final — ou pegadinha.`,
+    play: () => { A.ensureCtx(); stopAudio();
+      const t = A.now() + 0.08;
+      playProg(key.tonic, t);
+      playProg(key.tonic + shift, t + prog.length * 1.15 + 0.7);
+      return sleep((prog.length * 2 * 1.15 + 1.6) * 1000); },
+    answers: Object.entries(labels).map(([v,l]) => ({ value:Number(v), label:l })),
+    correct: [shift],
+    explain: () => shift === 0
+      ? 'Não mudou nada — mesma tonalidade. Cuidado com a expectativa: nem todo refrão final sobe.'
+      : `${labels[String(shift)]}: de ${key.name} pra ${T.NOTE_NAMES[((key.tonic + shift) % 12 + 12) % 12]} maior. ` +
+        'É o truque mais antigo do louvor e da sofrência pra levantar a energia sem mudar a música.',
+    record: {},
+  };
+}
+function genMelodyOverHarmony() {
+  const key = randomKey();
+  const chordDegree = T.rand([1,4,5,6,2]);
+  const melodyDegree = 1 + Math.floor(Math.random() * 7);
+  const s = settings();
+  return {
+    prompt: 'Qual grau é a nota da melodia?',
+    sub: `Acorde ${T.degreeInfo(chordDegree).roman} segurando em ${key.name}, e uma nota cantando por cima. ` +
+      'É assim que se tira melodia com harmonia junto.',
+    play: () => { A.ensureCtx(); stopAudio();
+      const ch = T.chordFor(key, chordDegree, { seventh: s.seventh });
+      A.playChord(ch, { instrument:'pad', dur: 3.2 });
+      const mel = key.tonic + 12 + [0,2,4,5,7,9,11][melodyDegree - 1];
+      A.playNote(mel, { instrument:'piano', when: A.now() + 0.55, dur: 2.2, gain: 1.25 });
+      A.playNote(mel, { instrument:'piano', when: A.now() + 2.0, dur: 1.6, gain: 1.1 });
+      return sleep(3600); },
+    answers: degreeAnswers([1,2,3,4,5,6,7]),
+    correct: [melodyDegree],
+    explain: () => `A melodia era o grau ${T.degreeInfo(melodyDegree).roman} (${SOLFEGE[melodyDegree]}) ` +
+      `sobre o ${T.degreeInfo(chordDegree).roman}. ${T.degreeInfo(melodyDegree).feel}`,
+    record: { degree: melodyDegree },
+  };
+}
+function genTuning() {
+  const midi = 55 + Math.floor(Math.random() * 17);
+  const cents = T.rand([0, 0, 18, -18, 35, -35, 50, -50]);
+  const verdict = cents === 0 ? 'afinada' : cents > 0 ? 'alta' : 'baixa';
+  return {
+    prompt: 'A segunda nota tá afinada, alta ou baixa?',
+    sub: `Referência ${T.midiName(midi)}, depois a mesma nota pra conferir — ouvido de quem afina violão e voz.`,
+    play: () => { A.ensureCtx(); stopAudio();
+      A.playNote(midi, { instrument:'piano', dur: 1.5, gain: 1.15 });
+      A.playNote(midi, { instrument:'piano', when: A.now() + 1.7, dur: 1.8, gain: 1.15, cents });
+      return sleep(3700); },
+    answers: [
+      { value:'baixa', label:'Baixa (bemol)', sub:'abaixo do tom' },
+      { value:'afinada', label:'Afinada', sub:'no centro' },
+      { value:'alta', label:'Alta (sustenida)', sub:'acima do tom' },
+    ],
+    correct: [verdict],
+    explain: () => cents === 0
+      ? 'Afinada no centro. Quando não há batimento nem estranheza, é isso.'
+      : `Tava ${Math.abs(cents)} cents ${cents > 0 ? 'alta' : 'baixa'} — ${Math.abs(cents) <= 20
+          ? 'desvio fino, nível de afinação de estúdio.' : 'desvio claro, qualquer ouvido de músico pega.'} ` +
+        'Cem cents = um semitom; cantor bom mora dentro de ±25.',
+    record: {},
+  };
+}
+function genBpm() {
+  const bpm = T.rand([60,72,80,90,100,112,120,132,140]);
+  const options = T.shuffle([bpm, bpm + T.rand([12,16,-14]), bpm + T.rand([24,-22,28]), bpm + T.rand([-30,36])])
+    .map(v => Math.max(40, Math.min(180, v)));
+  const uniq = [...new Set(options)];
+  return {
+    prompt: 'Quantos BPM tem esse clique?',
+    sub: 'Oito batidas. Conta junto e sente o andamento no corpo — baterista e regente vivem disso.',
+    play: () => { A.ensureCtx(); stopAudio();
+      const beat = 60 / bpm;
+      for (let i = 0; i < 8; i++)
+        A.playNote(i % 4 === 0 ? 96 : 84, { instrument:'piano',
+          when: A.now() + 0.08 + i * beat, dur: 0.16, gain: 1.2 });
+      return sleep((8 * beat + 0.5) * 1000); },
+    answers: uniq.sort((a,b)=>a-b).map(v => ({ value:v, label:`${v} bpm`,
+      sub: v < 76 ? 'lento / adoração' : v < 108 ? 'moderado' : v < 128 ? 'animado' : 'rápido / baião' })),
+    correct: [bpm],
+    explain: () => `Era ${bpm} bpm. Referências: 60 = um por segundo, 72 = adoração, ` +
+      '100 = pop moderado, 120 = dois por segundo, 132 = baião.',
+    record: {},
+  };
+}
+const EQ_BANDS = [
+  { f:100, name:'100 Hz', desc:'grave / peso do bumbo' },
+  { f:250, name:'250 Hz', desc:'corpo / lama' },
+  { f:500, name:'500 Hz', desc:'médio grave / caixa' },
+  { f:1000, name:'1 kHz', desc:'médio / presença da voz' },
+  { f:2000, name:'2 kHz', desc:'ataque / inteligibilidade' },
+  { f:4000, name:'4 kHz', desc:'brilho / aspereza' },
+  { f:8000, name:'8 kHz', desc:'ar / chiado do prato' },
+];
+function genEq() {
+  const band = T.rand(EQ_BANDS);
+  const others = T.shuffle(EQ_BANDS.filter(b => b.f !== band.f)).slice(0, 3);
+  return {
+    prompt: 'Que faixa foi reforçada no ruído?',
+    sub: 'Golden ears de estúdio: ruído rosa com um reforço escondido. Onde ele mora?',
+    play: () => { A.ensureCtx(); stopAudio(); A.playNoiseBand(band.f); return sleep(2600); },
+    answers: T.shuffle([band, ...others]).sort((a,b)=>a.f-b.f)
+      .map(b => ({ value:b.f, label:b.name, sub:b.desc })),
+    correct: [band.f],
+    explain: () => `Era ${band.name} — ${band.desc}. Técnico de som e produtor reconhecem faixa ` +
+      'assim, sem olhar o analisador. Treina com música depois: onde tá sobrando?',
+    record: {},
+  };
+}
+
+// ---------- LEITURA CANTADA (sight-singing) ----------
+function viewSightSinging() {
+  let stream = null, analyser = null, raf = null, listening = false;
+  let key = null, melody = [], pos = 0, hits = 0, results = [], round = 0;
+  app.innerHTML = `<div class="view">${header('leitura cantada')}
+    <section class="hero">
+      <h1>Leitura <span class="orange">cantada</span></h1>
+      <p>O inverso do ditado: tu <strong style="color:var(--text)">vê</strong> os graus e canta sem ouvir antes.
+      A cadência dá a casa, o resto é audiation — ouvir por dentro antes de abrir a boca.
+      É a prova clássica de conservatório.</p>
+      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    </section>
+    <div class="card center" style="margin-top:16px;padding:28px 20px">
+      <div class="stat-label" id="ss-status">Pronto quando tu tiver</div>
+      <div class="seq" id="ss-slots" style="min-height:84px"></div>
+      <p class="small" id="ss-hint">Usa fone. Canta grau por grau, o app avança sozinho.
+      Antes de cada nota, ouve ela por dentro.</p>
+      <div id="ss-feedback"></div>
+      <button class="btn primary block" id="ss-start" style="margin-top:20px">
+        ▶ Nova frase pra cantar</button>
+      <button class="btn ghost block" id="ss-reveal" style="margin-top:12px" disabled>
+        Não consegui: ouvir a frase</button>
+    </div>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  const scaleNote = (k,d) => k.tonic + [0,2,4,5,7,9,11][d-1];
+  const cleanup = () => { listening = false;
+    if (raf) cancelAnimationFrame(raf);
+    if (stream) { stream.getTracks().forEach(t=>t.stop()); stream = null; } };
+  async function ensureMic() {
+    if (stream) return true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio:{
+        echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+      const ctx = A.ensureCtx();
+      const src = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+      src.connect(analyser); return true;
+    } catch(_) { return false; }
+  }
+  function renderSlots() {
+    $('ss-slots').innerHTML = melody.map((d,i) => {
+      const done = i < results.length, current = i === pos && !done;
+      return `<div class="slot ${done?'filled':''}"
+        style="${current?'border-style:solid;border-color:var(--orange);color:var(--orange2);transform:translateY(-4px) scale(1.05)':''}
+               ${done?`border-color:${results[i]?'var(--good)':'var(--bad)'}`:''}">
+        ${T.degreeInfo(d).roman}<small>${SOLFEGE[d]}${done?(results[i]?' ✓':' ✗'):''}</small></div>`;
+    }).join('');
+  }
+  async function newRound() {
+    cleanup(); round++; pos = 0; hits = 0; results = [];
+    key = randomKey();
+    melody = genMelody(4 + (round > 3 ? 1 : 0), [1,2,3,4,5,6,7]);
+    $('ss-feedback').innerHTML = '';
+    $('ss-start').disabled = true; $('ss-reveal').disabled = true;
+    $('ss-status').textContent = `Frase ${round} · ${key.name} — ouvindo a casa…`;
+    renderSlots();
+    A.ensureCtx(); stopAudio();
+    const anchor = [1,4,5,1].map(d => T.chordFor(key,d));
+    currentSeq = A.playSequence(anchor, { bpm:96, beatsPerChord:2, instrument:'piano', bass:true });
+    await currentSeq.promise;
+    $('ss-reveal').disabled = false;
+    askNote();
+  }
+  function askNote() {
+    if (pos >= melody.length) return finish();
+    renderSlots();
+    $('ss-status').textContent =
+      `Canta o grau ${T.degreeInfo(melody[pos]).roman} (${SOLFEGE[melody[pos]]}) — nota ${pos+1} de ${melody.length} 🎤`;
+    listenNote();
+  }
+  function listenNote() {
+    listening = true;
+    const samples = [], buf = new Float32Array(analyser.fftSize), t0 = Date.now();
+    const tick = () => {
+      if (!listening) return;
+      analyser.getFloatTimeDomainData(buf);
+      const hz = detectPitch(buf, A.ensureCtx().sampleRate);
+      if (hz > 70 && hz < 1200) samples.push(69 + 12*Math.log2(hz/440));
+      if (Date.now() - t0 < 2700) { raf = requestAnimationFrame(tick); return; }
+      listening = false;
+      if (samples.length < 10) {
+        $('ss-status').textContent = 'Não ouvi direito — chega perto do microfone e canta de novo';
+        setTimeout(()=>{ if (route.name==='leitura') listenNote(); }, 900);
+        return;
+      }
+      const byClass = {};
+      for (const m of samples) { const c=((Math.round(m)%12)+12)%12; (byClass[c]||=[]).push(m); }
+      const sungClass = Number(Object.entries(byClass).sort((a,b)=>b[1].length-a[1].length)[0][0]);
+      const tonicClass = ((key.tonic%12)+12)%12;
+      const semis = ((sungClass-tonicClass)%12+12)%12;
+      const sungDegree = [0,2,4,5,7,9,11].indexOf(semis)+1;
+      const expected = melody[pos], hit = sungDegree === expected;
+      if (hit) hits++;
+      results.push(hit); buzz(hit);
+      ST.recordAnswer({ degree:expected, answered:sungDegree||null, correct:hit, type:'leitura' });
+      A.playNote(scaleNote(key,expected), { instrument:'piano', dur:0.7, gain:hit?0.85:1.1 });
+      pos++; renderSlots();
+      setTimeout(()=>{ if (route.name==='leitura') askNote(); }, 800);
+    };
+    tick();
+  }
+  function finish() {
+    cleanup();
+    $('ss-start').disabled = false; $('ss-start').textContent = '▶ Nova frase';
+    $('ss-reveal').disabled = true;
+    const perfect = hits === melody.length;
+    ST.recordSession({ type:'Leitura cantada', seconds:45, correct:hits, total:melody.length });
+    $('ss-status').textContent = perfect ? 'Leitura perfeita! 🎼' : `${hits} de ${melody.length} notas`;
+    $('ss-feedback').innerHTML = `<div class="feedback ${perfect?'good':'bad'}">
+      <strong>${perfect ? 'Tu ouviu por dentro antes de cantar. Isso é audiation.'
+        : 'Onde errou, o grau não tava claro por dentro ainda.'}</strong>
+      <p style="margin-top:6px">Frase: ${melody.map(d=>SOLFEGE[d]).join(' – ')} em ${key.name}.
+      ${perfect ? 'Sobe o desafio: frases mais longas vêm aí.'
+        : 'Canta a escala da tonalidade antes da próxima frase pra recarregar o mapa.'}</p>
+      <button class="btn ghost small-btn" id="ss-play" style="margin-top:10px">▶ Ouvir a frase certa</button></div>`;
+    document.getElementById('ss-play').onclick = playPhrase;
+    renderSlots();
+  }
+  function playPhrase() {
+    stopAudio();
+    melody.forEach((d,i)=>A.playNote(scaleNote(key,d),
+      { instrument:'piano', when:A.now()+0.05+i*0.62, dur:1.0, gain:1.1 }));
+  }
+  $('ss-start').onclick = async () => {
+    A.ensureCtx();
+    if (!await ensureMic()) { toast('Leitura cantada precisa do microfone liberado.'); return; }
+    newRound();
+  };
+  $('ss-reveal').onclick = () => { listening = false; if (raf) cancelAnimationFrame(raf);
+    playPhrase(); setTimeout(()=>{ if (route.name==='leitura' && pos<melody.length) askNote(); },
+      melody.length*620+700); };
+  const obs = new MutationObserver(()=>{ if (route.name!=='leitura'){ cleanup(); obs.disconnect(); } });
+  obs.observe(app,{childList:true});
 }

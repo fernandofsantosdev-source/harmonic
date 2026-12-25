@@ -54,8 +54,8 @@ export function stopAll() {
 }
 
 // Uma nota sintetizada conforme o timbre. when/dur em segundos (tempo do ctx).
-function note(midi, when, dur, instrument, gainScale = 1) {
-  const f = midiFreq(midi);
+function note(midi, when, dur, instrument, gainScale = 1, cents = 0) {
+  const f = midiFreq(midi) * Math.pow(2, cents / 1200);
   const out = ctx.createGain();
   out.connect(master); out.connect(wet);
   const oscs = [];
@@ -169,7 +169,7 @@ export function playChord(chord, opts = {}) {
 export function playNote(midi, opts = {}) {
   ensureCtx();
   const when = opts.when ?? ctx.currentTime + 0.03;
-  note(midi, when, opts.dur ?? 1.6, opts.instrument || 'piano', opts.gain ?? 1.1);
+  note(midi, when, opts.dur ?? 1.6, opts.instrument || 'piano', opts.gain ?? 1.1, opts.cents || 0);
   return when + (opts.dur ?? 1.6);
 }
 
@@ -211,3 +211,28 @@ export function playSequence(chords, opts = {}) {
 }
 
 export const now = () => (ctx ? ctx.currentTime : 0);
+
+/** Ruído rosa aprox. com reforço numa faixa (golden ears de estúdio). */
+export function playNoiseBand(freq, dur = 2.4) {
+  ensureCtx();
+  const len = Math.floor(ctx.sampleRate * dur);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let b0=0,b1=0,b2=0;
+  for (let i=0;i<len;i++){
+    const w = Math.random()*2-1;
+    b0 = 0.997*b0 + 0.029*w; b1 = 0.985*b1 + 0.032*w; b2 = 0.95*b2 + 0.048*w;
+    d[i] = (b0+b1+b2+w*0.05) * 2.2;
+  }
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const peak = ctx.createBiquadFilter();
+  peak.type = 'peaking'; peak.frequency.value = freq; peak.Q.value = 1.1; peak.gain.value = 14;
+  const g = ctx.createGain();
+  const t = ctx.currentTime + 0.03;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.16 * volume + 0.02, t + 0.12);
+  g.gain.setValueAtTime(0.16 * volume + 0.02, t + dur - 0.25);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(peak); peak.connect(g); g.connect(comp);
+  track(src); src.start(t); src.stop(t + dur + 0.1);
+}
