@@ -60,7 +60,8 @@ function render() {
   tabbar.querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.tab));
   const views = { inicio:viewHome, trilha:viewTrail, licao:viewLesson, treinar:viewTrain,
     exercicio:viewExercise, caminho:viewPath, curso:viewCourse, modulo:viewModule,
-    'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
+    'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
+    diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
   (views[route.name] || viewHome)();
 }
 function header(sub = 'sente a harmonia') {
@@ -127,6 +128,26 @@ function viewHome() {
     </div>
     <p class="tiny" style="margin-top:12px">${totalSeen} respostas registradas · tempo total de treino: ${fmtMin(s.totalSeconds)}</p></div>
 
+    ${ST.S().profile
+      ? `<button class="menu-item" id="home-profile" style="margin-top:22px;--accent:#2dd4bf">
+          <div class="ico">👂</div>
+          <div style="flex:1"><h3>Teu perfil: ${esc(ST.S().profile.level)} · ${ST.S().profile.overall}%</h3>
+          <p>Análise por habilidade, graus fortes/fracos e teu plano. Toca pra ver ou refazer o teste.</p></div>
+          <span class="arrow">›</span></button>`
+      : `<button class="menu-item" id="home-profile" style="margin-top:22px;--accent:#2dd4bf">
+          <div class="ico">👂</div>
+          <div style="flex:1"><h3>Primeiro: descobre teu nível</h3>
+          <p>Teste de 18 perguntas que cria teu perfil do ouvido e diz exatamente por onde começar.</p></div>
+          <span class="arrow">›</span></button>`}
+    ${(() => { const due = COURSE_ORDER.filter(d => { const c = ST.S().course[d];
+        return c && (c.mastered || c.stage > 0) && c.lastTrained &&
+          (Date.now() - new Date(c.lastTrained)) > 2*864e5; });
+      return due.length ? `<button class="menu-item" id="home-review" data-review="${due[0]}"
+          style="margin-top:14px;--accent:#ffb020">
+          <div class="ico">↻</div>
+          <div style="flex:1"><h3>Revisão espaçada: grau ${T.degreeInfo(due[0]).roman}</h3>
+          <p>Faz mais de 2 dias. Revisar agora, antes de esquecer, é o que fixa de verdade.</p></div>
+          <span class="arrow">›</span></button>` : ''; })()}
     <button class="menu-item" id="home-course" style="margin-top:22px;--accent:#ff7a1a">
       <div class="ico">🎓</div>
       <div style="flex:1"><h3>Curso de Percepção dos Graus</h3>
@@ -154,6 +175,11 @@ function viewHome() {
   </div>`;
   bindHeader();
   document.getElementById('home-course').onclick = () => go('curso');
+  document.getElementById('home-profile').onclick = () =>
+    go(ST.S().profile ? 'perfil' : 'diagnostico');
+  const rev = document.getElementById('home-review');
+  if (rev) rev.onclick = () => { const d = Number(rev.dataset.review);
+    const c = courseState(d); go('curso-treino', { degree: d, stage: Math.max(1, Math.min(5, c.stage || 5)) }); };
   app.querySelectorAll('[data-path]').forEach(b =>
     b.onclick = () => go('caminho', { pathId: b.dataset.path }));
   document.getElementById('rec-btn').onclick = () => {
@@ -298,6 +324,7 @@ const EXERCISES = [
   { type:'interval',     ico:'↕', title:'Intervalos', desc:'Distância entre duas notas, sem precisar do nome delas.' },
   { type:'bass',         ico:'𝄢', title:'Ouvido de baixo', desc:'Segue a fundamental: que grau o baixo tá marcando?' },
   { type:'cadence',      ico:'⛪', title:'Cadências', desc:'Perfeita, plagal, enganosa ou meia — como a frase termina?' },
+  { type:'sing', ico:'🎤', title:'Canta a fundamental', desc:'Ouve o grau, canta a nota e o app mede tua afinação. Voz e ouvido treinam juntos.' },
   { type:'custom',       ico:'✎', title:'Modo personalizado', desc:'Monta tua progressão, escolhe tonalidade, graus e timbre.' },
 ];
 function viewTrain() {
@@ -321,6 +348,7 @@ function viewTrain() {
   if (cb) cb.onclick = () => go('exercicio', { type:'confusion', a: conf.a, b: conf.b });
   app.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
     if (b.dataset.ex === 'custom') go('personalizado');
+    else if (b.dataset.ex === 'sing') go('cantar');
     else go('exercicio', { type: b.dataset.ex });
   });
 }
@@ -344,9 +372,28 @@ function seqPlayer(degrees, key, opts = {}) {
     return currentSeq.promise;
   };
 }
+const SOLFEGE = { 1:'dó', 2:'ré', 3:'mi', 4:'fá', 5:'sol', 6:'lá', 7:'si' };
 const degreeAnswers = pool => pool.map(d => ({
-  value: d, label: T.degreeInfo(d).roman, sub: T.degreeInfo(d).name,
+  value: d, label: T.degreeInfo(d).roman, sub: `${SOLFEGE[d]} · ${T.degreeInfo(d).name}`,
 }));
+// Âncora funcional (Benbassat): cadência I–IV–V–I estabelece a casa antes do alvo
+function anchoredPlayer(targetDegrees, key, opts = {}) {
+  return () => {
+    A.ensureCtx(); stopAudio();
+    const s = settings();
+    const anchor = [1,4,5,1].map(d => T.chordFor(key, d));
+    const targets = targetDegrees.map(d => T.chordFor(key, d, { seventh: opts.seventh ?? s.seventh }));
+    const bpm = opts.bpm || s.bpm;
+    const a = A.playSequence(anchor, { bpm: Math.max(bpm, 84), beatsPerChord: 2,
+      instrument: opts.instrument || s.instrument, bass: s.bass });
+    return a.promise.then(done => {
+      if (!done) return false;
+      currentSeq = A.playSequence(targets, { bpm, beatsPerChord: opts.beats || 3,
+        instrument: opts.instrument || s.instrument, bass: opts.bass ?? s.bass });
+      return currentSeq.promise;
+    });
+  };
+}
 
 function genCompare() {
   const key = Math.random() < 0.6 ? randomKey() : curKey();
@@ -955,6 +1002,18 @@ function viewPath() {
       🎧 Treinar reconhecimento ${path.name.replace('Ouvido ','do ').replace('do Conservatório','de conservatório')}</button>
     <button class="btn teal block" id="path-immersion" style="margin-top:12px">
       🌙 Imersão de 30 min nesse estilo</button>
+    ${path.method ? `<div class="card" style="margin-top:20px;border-color:color-mix(in srgb,var(--accent,#ff7a1a) 45%,transparent)">
+      <h3>🧪 Método deste caminho</h3>
+      <p class="small" style="margin:8px 0"><strong style="color:var(--text)">Base:</strong> ${esc(path.method.basis)}</p>
+      <div class="grid" style="gap:8px">
+        ${path.method.protocol.map((step, i) => `<p class="small">
+          <strong class="orange">${i+1}.</strong> ${esc(step)}</p>`).join('')}
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn ghost small-btn" id="path-sing">🎤 Canta a fundamental</button>
+        <button class="btn ghost small-btn" id="path-course">🎓 Curso dos graus</button>
+      </div>
+    </div>` : ''}
     <h2>Progressões típicas</h2>
     <div class="grid">
       ${path.progressions.map((p, i) => `<div class="card">
@@ -983,6 +1042,10 @@ function viewPath() {
       rotateKey: true, bass: s.bass, narration: s.narration, gapSec: 2, bpm: path.bpm });
     route = { name: 'imersao', params: {} }; render(); window.scrollTo(0, 0);
   };
+  const ps = document.getElementById('path-sing');
+  if (ps) ps.onclick = () => go('cantar');
+  const pc = document.getElementById('path-course');
+  if (pc) pc.onclick = () => go('curso');
   app.querySelectorAll('[data-path-play]').forEach(b => b.onclick = () => {
     const p = path.progressions[Number(b.dataset.pathPlay)];
     const key = T.keyById(T.rand(path.keys));
@@ -1390,7 +1453,7 @@ function viewCourseTraining() {
       return { key, target, pool:[1, degree],
         prompt:`É o ${info.roman} ou é a casa?`,
         sub:`Casa de referência primeiro, depois o acorde — em ${key.name}.`,
-        play:() => seqPlayer([1, target], key, { beats:3 })() };
+        play: anchoredPlayer([target], key) };
     }
     if (stage === 2) {
       const key = randomKey();
@@ -1398,16 +1461,16 @@ function viewCourseTraining() {
       const target = Math.random() < 0.5 ? degree : T.rand(pool.filter(d=>d!==degree));
       return { key, target, pool,
         prompt:`Qual grau é esse? (${pool.map(d=>T.degreeInfo(d).roman).join(' · ')})`,
-        sub:`Casa primeiro, depois o acorde em ${key.name}.`,
-        play:() => seqPlayer([1, target], key, { beats:3 })() };
+        sub:`Cadência estabelece a casa, depois o acorde em ${key.name}.`,
+        play: anchoredPlayer([target], key) };
     }
     if (stage === 3) {
       const key = randomKey();
       const target = Math.random() < 0.45 ? degree : T.rand(learnedPool);
       return { key, target, pool: learnedPool,
         prompt:'Qual grau é esse?',
-        sub:`Entre os graus já estudados, em ${key.name}. Casa de referência primeiro.`,
-        play:() => seqPlayer([1, target], key, { beats:3 })() };
+        sub:`Entre os graus já estudados, em ${key.name}. Cadência de referência primeiro.`,
+        play: anchoredPlayer([target], key) };
     }
     if (stage === 4) {
       const key = randomKey();
@@ -1517,6 +1580,7 @@ function viewCourseTraining() {
     const seconds = Math.round((Date.now() - startedAt) / 1000);
     ST.recordSession({ type:`Curso ${info.roman} fase ${stage}`, seconds, correct: score, total });
     const c = courseState(degree);
+    c.lastTrained = new Date().toISOString();
     c.best[stage] = Math.max(c.best[stage] || 0, score);
     const passed = score >= 8;
     let advanced = false, masteredNow = false;
@@ -1558,4 +1622,514 @@ function viewCourseTraining() {
     document.getElementById('ct-course').onclick = () => go('curso');
   }
   renderQ();
+}
+
+// ---------- TESTE DE NÍVEL + PERFIL DO OUVIDO ----------
+const SKILL_NAMES = {
+  graus: 'Reconhecimento de graus', funcoes: 'Funções (repouso/tensão)',
+  progressoes: 'Progressões completas', intervalos: 'Intervalos',
+  baixo: 'Ouvido de baixo', cadencias: 'Cadências', antecipacao: 'Antecipação',
+};
+const LEVELS = [
+  { min: 85, name: 'Ouvido Completo', desc: 'Reconhece função em qualquer contexto. O trabalho agora é refinamento: inversões, sétimas e velocidade.' },
+  { min: 68, name: 'Avançado', desc: 'O mapa harmônico tá na cabeça. Falta consistência nos graus de cor e em tonalidades menos familiares.' },
+  { min: 50, name: 'Intermediário', desc: 'Sente repouso e tensão e já nomeia os graus principais. O próximo salto é separar os graus que se confundem.' },
+  { min: 32, name: 'Em desenvolvimento', desc: 'O sentimento já aparece — falta transformar sensação em reconhecimento confiável, grau a grau.' },
+  { min: 0,  name: 'Iniciante', desc: 'Ponto de partida perfeito pro curso: primeiro casa e tensão (I e V), depois o resto, um contraste de cada vez.' },
+];
+const levelFor = pct => LEVELS.find(l => pct >= l.min);
+
+function diagnosticPlan() {
+  // 18 perguntas: habilidade + gerador, do fácil ao difícil
+  const basicDegree = focus => () => {
+    const key = Math.random() < 0.5 ? curKey() : randomKey();
+    const target = Math.random() < 0.65 ? focus : 1;
+    return { prompt:`É o ${T.degreeInfo(focus).roman} ou é a casa?`,
+      sub:`Casa de referência primeiro, depois o acorde em ${key.name}.`,
+      play: anchoredPlayer([target], key),
+      answers: degreeAnswers([1, focus]), correct:[target],
+      explain: () => `Era o ${T.degreeInfo(target).roman}. ${T.degreeInfo(target).feel}`,
+      record:{ degree: target } };
+  };
+  return [
+    { skill:'graus', gen: basicDegree(5) },
+    { skill:'graus', gen: basicDegree(4) },
+    { skill:'graus', gen: basicDegree(6) },
+    { skill:'funcoes', gen: genFunction },
+    { skill:'funcoes', gen: genFunction },
+    { skill:'funcoes', gen: genCompare },
+    { skill:'progressoes', gen: () => genRecognition() },
+    { skill:'progressoes', gen: () => genRecognition('louvor') },
+    { skill:'intervalos', gen: genInterval },
+    { skill:'intervalos', gen: genInterval },
+    { skill:'intervalos', gen: genInterval },
+    { skill:'baixo', gen: genBass },
+    { skill:'baixo', gen: genBass },
+    { skill:'cadencias', gen: genCadence },
+    { skill:'cadencias', gen: genCadence },
+    { skill:'antecipacao', gen: genAnticipation },
+    { skill:'antecipacao', gen: genAnticipation },
+    { skill:'graus', gen: () => genDegreeFocus(T.rand([2,3,7])) },
+  ];
+}
+
+function viewDiagnostic() {
+  // passo 1: objetivo
+  if (!route.params.goal) {
+    const goals = [
+      { id:'gospel', ico:'⛪', name:'Tocar louvor / igreja', desc:'Reconhecer o ciclo e acompanhar sem cifra.' },
+      { id:'forro', ico:'🪗', name:'Forró e música popular', desc:'Troca rápida de acorde, ouvido de roda.' },
+      { id:'conservatorio', ico:'🎼', name:'Formação / conservatório', desc:'Ditado harmônico, cadências e rigor.' },
+      { id:'completo', ico:'👂', name:'Ouvido completo', desc:'Tudo: qualquer estilo, qualquer tonalidade.' },
+    ];
+    app.innerHTML = `<div class="view">${header('teste de nível')}
+      <section class="hero">
+        <h1>Teste de Nível<br><span class="orange">do Ouvido</span></h1>
+        <p>18 perguntas, uns 4 minutos, de fone se puder. No fim tu recebe teu
+        perfil do ouvido: nível, pontos fortes, onde confunde e exatamente por onde começar.</p>
+        <div class="wave" aria-hidden="true">${waveBars()}</div>
+      </section>
+      <h2>Qual é teu objetivo?</h2>
+      <div class="grid">
+        ${goals.map(g => `<button class="menu-item" data-goal="${g.id}"
+            style="--accent:${PATH_ACCENTS[g.id] || '#ff7a1a'}">
+          <div class="ico">${g.ico}</div>
+          <div><h3>${g.name}</h3><p>${g.desc}</p></div><span class="arrow">›</span></button>`).join('')}
+      </div>
+      <p class="tiny center" style="margin-top:16px">Não sabe responder alguma? Chuta pelo sentimento —
+      o teste mede justamente isso. Sem nota de corte: o resultado só calibra teu treino.</p>
+    </div>`;
+    bindHeader();
+    app.querySelectorAll('[data-goal]').forEach(b =>
+      b.onclick = () => go('diagnostico', { goal: b.dataset.goal }));
+    return;
+  }
+  // passo 2: as 18 perguntas
+  const goal = route.params.goal;
+  const plan = diagnosticPlan();
+  const total = plan.length;
+  let idx = 0, q = null, answered = false, qStart = 0, multiPos = 0, multiHits = 0;
+  const results = []; // {skill, score 0..1, degree, answered, correct}
+  const startedAt = Date.now();
+  app.innerHTML = `<div class="view">${header('teste de nível')}
+    <div class="row" style="justify-content:space-between">
+      <h1 style="font-size:1.3rem">Teste de Nível do Ouvido</h1>
+      <span class="chip" id="dg-count"></span>
+    </div>
+    <div class="progress" style="margin:14px 0 6px"><div id="dg-bar" style="width:0%"></div></div>
+    <p class="tiny" id="dg-skill"></p>
+    <div class="card" style="margin-top:14px">
+      <h2 id="dg-prompt" style="margin-top:0"></h2>
+      <p class="small" id="dg-sub"></p>
+      <div class="seq" id="dg-slots" style="display:none"></div>
+      <div class="center" style="margin-top:8px">
+        <button class="play-orb" id="dg-play" aria-label="Ouvir">▶</button>
+        <p class="tiny">toca pra ouvir · pode repetir</p>
+      </div>
+      <div class="answers" id="dg-answers"></div>
+      <div id="dg-feedback"></div>
+      <button class="btn primary block" id="dg-next" style="margin-top:18px;display:none">Próxima →</button>
+    </div>
+    <button class="btn ghost block" id="dg-quit" style="margin-top:14px">Cancelar teste</button>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+
+  function renderQ() {
+    q = plan[idx].gen(); answered = false; multiPos = 0; multiHits = 0; qStart = Date.now();
+    $('dg-count').textContent = `${idx+1} de ${total}`;
+    $('dg-bar').style.width = `${Math.round(100*idx/total)}%`;
+    $('dg-skill').textContent = 'Medindo: ' + SKILL_NAMES[plan[idx].skill];
+    $('dg-prompt').textContent = q.prompt;
+    $('dg-sub').textContent = q.sub || '';
+    $('dg-feedback').innerHTML = '';
+    $('dg-next').style.display = 'none';
+    const slots = $('dg-slots');
+    if (q.multi) {
+      slots.style.display = 'flex';
+      slots.innerHTML = q.multi.map((_, i) =>
+        `<div class="slot" data-slot="${i}">?<small>acorde ${i+1}</small></div>`).join('');
+    } else slots.style.display = 'none';
+    $('dg-answers').innerHTML = q.answers.map((a, i) =>
+      `<button class="answer" data-i="${i}"><span class="big">${esc(a.label)}</span>
+       ${a.sub ? `<span class="sub">${esc(a.sub)}</span>` : ''}</button>`).join('');
+    $('dg-answers').querySelectorAll('.answer').forEach(b =>
+      b.onclick = () => answer(q.answers[Number(b.dataset.i)], b));
+    playQ();
+  }
+  function playQ() {
+    const orb = $('dg-play');
+    orb.classList.add('playing'); orb.textContent = '♫';
+    Promise.resolve(q.play()).then(() => { orb.classList.remove('playing'); orb.textContent = '↻'; });
+  }
+  $('dg-play').onclick = playQ;
+
+  function showFeedback(correct, chosenValue, partial) {
+    answered = true;
+    $('dg-feedback').innerHTML = `<div class="feedback ${correct ? 'good' : 'bad'}">
+      <strong>${correct ? '✓ Isso.' : partial ? 'Quase lá.' : '✗ Não foi.'}</strong>
+      <p style="margin-top:6px">${esc(q.explain(chosenValue))}</p></div>`;
+    $('dg-next').style.display = 'block';
+    $('dg-next').textContent = idx + 1 >= total ? 'Ver meu perfil →' : 'Próxima →';
+  }
+  function answer(a, btn) {
+    if (answered) return;
+    if (q.multi) {
+      const expected = q.multi[multiPos];
+      const hit = a.value === expected;
+      if (hit) multiHits++;
+      const slot = app.querySelector(`[data-slot="${multiPos}"]`);
+      slot.innerHTML = `${T.degreeInfo(expected).roman}<small>${hit ? '✓' : 'era esse'}</small>`;
+      slot.classList.add('filled');
+      slot.style.borderColor = hit ? 'var(--good)' : 'var(--bad)';
+      results.push({ skill: plan[idx].skill, score: hit ? 1 : 0,
+        degree: expected, answered: a.value, correct: hit, partial: true });
+      ST.recordAnswer({ degree: expected, answered: a.value, correct: hit, type:'diagnostico' });
+      multiPos++;
+      if (multiPos >= q.multi.length) {
+        $('dg-answers').querySelectorAll('.answer').forEach(b => b.disabled = true);
+        showFeedback(multiHits === q.multi.length, a.value, multiHits > 0);
+      }
+      return;
+    }
+    const correct = q.correct.includes(a.value);
+    $('dg-answers').querySelectorAll('.answer').forEach(b => {
+      b.disabled = true;
+      const v = q.answers[Number(b.dataset.i)].value;
+      if (q.correct.includes(v)) b.classList.add(b === btn ? 'correct' : 'reveal');
+      else if (b === btn) b.classList.add('wrong');
+    });
+    results.push({ skill: plan[idx].skill, score: correct ? 1 : 0,
+      degree: q.record?.degree || null,
+      answered: typeof a.value === 'number' ? a.value : null, correct });
+    if (q.record?.degree) ST.recordAnswer({ degree: q.record.degree,
+      answered: typeof a.value === 'number' ? a.value : null, correct,
+      ms: Date.now() - qStart, type:'diagnostico' });
+    showFeedback(correct, a.value, false);
+  }
+  $('dg-next').onclick = () => { idx++; idx >= total ? finish() : renderQ(); };
+  $('dg-quit').onclick = () => go('inicio');
+
+  function finish() {
+    stopAudio();
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
+    // nota por habilidade (progressões contam por acorde)
+    const skills = {};
+    for (const r of results) {
+      const sk = skills[r.skill] ||= { sum: 0, n: 0 };
+      sk.sum += r.score; sk.n++;
+    }
+    for (const k of Object.keys(skills))
+      skills[k] = Math.round(100 * skills[k].sum / skills[k].n);
+    const overall = Math.round(100 * results.reduce((s,r)=>s+r.score,0) / results.length);
+    // graus: acertos/erros e confusão principal do teste
+    const degrees = {}, confusions = {};
+    for (const r of results) {
+      if (!r.degree) continue;
+      const d = degrees[r.degree] ||= { seen:0, correct:0 };
+      d.seen++; if (r.correct) d.correct++;
+      if (!r.correct && r.answered && r.answered !== r.degree) {
+        const k = `${r.degree}>${r.answered}`;
+        confusions[k] = (confusions[k] || 0) + 1;
+      }
+    }
+    let topConf = null;
+    for (const [k, count] of Object.entries(confusions))
+      if (!topConf || count > topConf.count) {
+        const [a,b] = k.split('>').map(Number); topConf = { a, b, count };
+      }
+    const prev = ST.S().profile;
+    const profile = { date: new Date().toISOString(), goal, overall,
+      level: levelFor(overall).name, skills, degrees, topConf,
+      prevOverall: prev ? prev.overall : null, prevDate: prev ? prev.date : null };
+    ST.S().profile = profile; ST.save();
+    ST.recordSession({ type:'Teste de nível', seconds,
+      correct: results.filter(r=>r.correct).length, total: results.length });
+    go('perfil');
+  }
+  renderQ();
+}
+
+function profileRecommendation(p) {
+  // onde começar: grau mais fraco do curso na ordem pedagógica, ou caminho do objetivo
+  const weakDegree = COURSE_ORDER.find(d => {
+    const s = p.degrees[d];
+    return s && s.seen >= 1 && s.correct / s.seen < 0.6;
+  });
+  if (p.overall < 50) return {
+    text: `Começa pelo Curso de Percepção, grau ${T.degreeInfo(weakDegree || 1).roman}, fase da aula guiada. ` +
+      'Base primeiro: casa e tensão bem sentidos destravam todo o resto.',
+    action: () => go('modulo', { degree: weakDegree || 1 }), label: 'Começar o curso →' };
+  if (weakDegree) return {
+    text: `Teu ponto de atenção é o grau ${T.degreeInfo(weakDegree).roman}. ` +
+      'Faz o módulo dele no curso e depois aplica no teu caminho.',
+    action: () => go('modulo', { degree: weakDegree }),
+    label: `Treinar o grau ${T.degreeInfo(weakDegree).roman} →` };
+  const path = pathById(p.goal) || PATHS[0];
+  return {
+    text: `Base sólida. Agora aplica no ${path.name}: reconhecimento nas progressões reais do estilo.`,
+    action: () => go('caminho', { pathId: path.id }), label: `Ir pro ${path.name} →` };
+}
+
+function viewProfile() {
+  const p = ST.S().profile;
+  if (!p) { go('diagnostico'); return; }
+  const lvl = levelFor(p.overall);
+  const rec = profileRecommendation(p);
+  const skillRows = Object.entries(SKILL_NAMES)
+    .filter(([k]) => p.skills[k] != null)
+    .map(([k, name]) => ({ name, pct: p.skills[k] }))
+    .sort((a,b) => b.pct - a.pct);
+  const strong = skillRows[0], weak = skillRows[skillRows.length - 1];
+  const delta = p.prevOverall != null ? p.overall - p.prevOverall : null;
+  app.innerHTML = `<div class="view">${header('perfil do ouvido')}
+    <section class="path-hero" style="--accent:#ff7a1a">
+      <div class="path-ico">👂</div>
+      <h1>${esc(p.level)}</h1>
+      <p class="tagline2">${p.overall}% no teste de nível · ${new Date(p.date).toLocaleDateString('pt-BR')}
+        ${delta != null ? ` · ${delta >= 0 ? '+' : ''}${delta} pts desde o teste anterior` : ''}</p>
+      <div class="progress" style="max-width:420px;margin:18px auto 4px">
+        <div style="width:${p.overall}%"></div></div>
+      <p class="small" style="max-width:560px;margin:12px auto 0">${esc(lvl.desc)}</p>
+    </section>
+
+    <h2>Análise por habilidade</h2>
+    <div class="card"><div class="bars">
+      ${skillRows.map(r => `<div class="bar-row" style="grid-template-columns:1fr 120px 48px">
+        <span>${r.name}</span>
+        <div class="bar-track"><div class="bar-fill ${r.pct<55?'low':''}" style="width:${r.pct}%"></div></div>
+        <span class="small">${r.pct}%</span></div>`).join('')}
+    </div>
+    <p class="small" style="margin-top:14px">
+      <strong class="teal">Ponto forte:</strong> ${strong.name.toLowerCase()} (${strong.pct}%).
+      <strong class="orange">Pra desenvolver:</strong> ${weak.name.toLowerCase()} (${weak.pct}%).
+      ${p.topConf ? `No teste, tu confundiu o <strong style="color:var(--text)">${T.degreeInfo(p.topConf.a).roman}</strong>
+        com o <strong style="color:var(--text)">${T.degreeInfo(p.topConf.b).roman}</strong> —
+        o treino adaptativo já pesa esses dois.` : ''}
+    </p></div>
+
+    <h2>Graus no teste</h2>
+    <div class="answers" style="grid-template-columns:repeat(auto-fit,minmax(92px,1fr));margin-top:0">
+      ${[1,2,3,4,5,6,7].map(d => {
+        const s = p.degrees[d];
+        const pct = s && s.seen ? Math.round(100*s.correct/s.seen) : null;
+        return `<button class="answer" data-profile-degree="${d}">
+          <span class="big">${T.degreeInfo(d).roman}</span>
+          <span class="sub">${pct == null ? 'não medido' : pct + '% · ' + s.correct + '/' + s.seen}</span>
+        </button>`;
+      }).join('')}
+    </div>
+    <p class="tiny" style="margin-top:9px">Toca num grau pra abrir o módulo dele no curso.</p>
+
+    <div class="card" style="margin-top:20px;border-color:rgba(255,122,26,.45)">
+      <h3 class="orange">Teu plano a partir daqui</h3>
+      <p style="margin:8px 0 16px">${esc(rec.text)}</p>
+      <button class="btn primary block" id="profile-rec">${rec.label}</button>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost" id="profile-course" style="flex:1">Curso de Percepção</button>
+        <button class="btn ghost" id="profile-path" style="flex:1">${(pathById(p.goal)||PATHS[0]).ico} ${(pathById(p.goal)||PATHS[0]).name}</button>
+      </div>
+    </div>
+    <button class="btn ghost block" id="profile-retake" style="margin-top:16px">
+      ↻ Refazer o teste (compara com ${p.overall}%)</button>
+  </div>`;
+  bindHeader();
+  document.getElementById('profile-rec').onclick = rec.action;
+  document.getElementById('profile-course').onclick = () => go('curso');
+  document.getElementById('profile-path').onclick = () =>
+    go('caminho', { pathId: (pathById(p.goal) || PATHS[0]).id });
+  document.getElementById('profile-retake').onclick = () => go('diagnostico');
+  app.querySelectorAll('[data-profile-degree]').forEach(b =>
+    b.onclick = () => go('modulo', { degree: Number(b.dataset.profileDegree) }));
+}
+
+// ---------- CANTA A FUNDAMENTAL (sensório-motor + método funcional) ----------
+function detectPitch(buf, sampleRate) {
+  // autocorrelação clássica; retorna Hz ou -1
+  let rms = 0;
+  for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+  if (rms < 0.012) return -1;
+  let r1 = 0, r2 = buf.length - 1;
+  const th = 0.2;
+  for (let i = 0; i < buf.length / 2; i++) if (Math.abs(buf[i]) < th) { r1 = i; break; }
+  for (let i = 1; i < buf.length / 2; i++) if (Math.abs(buf[buf.length - i]) < th) { r2 = buf.length - i; break; }
+  const b = buf.slice(r1, r2);
+  const c = new Array(b.length).fill(0);
+  for (let lag = 0; lag < b.length; lag++)
+    for (let i = 0; i < b.length - lag; i++) c[lag] += b[i] * b[i + lag];
+  let d = 0; while (d < c.length - 1 && c[d] > c[d + 1]) d++;
+  let maxVal = -1, maxPos = -1;
+  for (let i = d; i < c.length; i++) if (c[i] > maxVal) { maxVal = c[i]; maxPos = i; }
+  if (maxPos <= 0) return -1;
+  // interpolação parabólica
+  const x1 = c[maxPos - 1] || c[maxPos], x2 = c[maxPos], x3 = c[maxPos + 1] || c[maxPos];
+  const a = (x1 + x3 - 2 * x2) / 2, bb = (x3 - x1) / 2;
+  const shift = a ? -bb / (2 * a) : 0;
+  return sampleRate / (maxPos + shift);
+}
+
+function viewSing() {
+  let stream = null, analyser = null, raf = null, round = 0, hits = 0, pool = [1, 5, 4];
+  let key = null, degree = null, listening = false;
+  app.innerHTML = `<div class="view">${header('canta a fundamental')}
+    <section class="hero">
+      <h1>Canta a <span class="orange">fundamental</span></h1>
+      <p>Método funcional + voz: a cadência estabelece a casa, toca uma nota do campo,
+      e tu canta ela de volta. Produzir a nota calibra o ouvido que reconhece ela —
+      é o acoplamento sensório-motor que a pesquisa mostra.</p>
+      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    </section>
+    <div class="card center" style="margin-top:16px;padding:30px 22px">
+      <div class="stat-label" id="sing-status">Pronto quando tu tiver</div>
+      <div class="timer-big" id="sing-note" style="min-height:1.2em">🎤</div>
+      <p class="small" id="sing-hint">Usa fone pra o microfone ouvir só tua voz.
+      Canta "lááá" firme, na altura que tocar (ou uma oitava acima/abaixo, vale igual).</p>
+      <div id="sing-feedback"></div>
+      <button class="btn primary block" id="sing-start" style="margin-top:20px">
+        ▶ Ouvir a cadência e cantar</button>
+      <button class="btn ghost block" id="sing-nomic" style="margin-top:12px">
+        Sem microfone: cantar e conferir sozinho</button>
+    </div>
+    <p class="tiny center" style="margin-top:14px" id="sing-score"></p>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  const cleanup = () => {
+    listening = false;
+    if (raf) cancelAnimationFrame(raf);
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  };
+  const scaleNote = (k, d) => k.tonic + [0,2,4,5,7,9,11][d - 1];
+
+  async function ensureMic() {
+    if (stream) return true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const ctx = A.ensureCtx();
+      const src = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+      src.connect(analyser);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  async function newRound(useMic) {
+    cleanup(); stopAudio();
+    round++;
+    key = randomKey();
+    degree = T.rand(pool);
+    $('sing-feedback').innerHTML = '';
+    $('sing-note').textContent = '?';
+    $('sing-status').textContent = `Rodada ${round} · ${key.name} — ouvindo a casa…`;
+    $('sing-start').disabled = true;
+    // cadência âncora I–IV–V–I (Benbassat)
+    const anchor = [1,4,5,1].map(d => T.chordFor(key, d));
+    currentSeq = A.playSequence(anchor, { bpm: 96, beatsPerChord: 2,
+      instrument: 'piano', bass: true });
+    await currentSeq.promise;
+    const target = scaleNote(key, degree);
+    A.playNote(target, { instrument: 'piano', dur: 1.8, gain: 1.15 });
+    $('sing-status').textContent = 'Essa nota — canta ela de volta 🎤';
+    $('sing-hint').textContent = 'Canta firme por uns 2 segundos. Pensa antes: ela repousa ou pede pra resolver?';
+    await sleep(1900);
+    if (!useMic) {
+      $('sing-feedback').innerHTML = `<div class="feedback">
+        <strong>Era o grau ${T.degreeInfo(degree).roman} (${SOLFEGE[degree]})</strong>
+        <p style="margin-top:6px">${esc(T.degreeInfo(degree).feel)}
+        Canta de novo junto com a resolução até a casa:</p>
+        <button class="btn ghost small-btn" id="sing-resolve" style="margin-top:10px">▶ Resolução ${SOLFEGE[degree]} → dó</button></div>`;
+      $('sing-note').textContent = T.degreeInfo(degree).roman;
+      document.getElementById('sing-resolve').onclick = playResolution;
+      $('sing-start').disabled = false;
+      $('sing-start').textContent = '▶ Próxima nota';
+      return;
+    }
+    listen(target);
+  }
+  function playResolution() {
+    // caminho melódico do grau até a tônica (cimenta a relação)
+    const steps = degree <= 4
+      ? Array.from({length: degree}, (_, i) => degree - i)
+      : [...Array.from({length: 8 - degree}, (_, i) => degree + i), 8];
+    steps.forEach((d, i) => {
+      const midi = d === 8 ? key.tonic + 12 : scaleNote(key, d);
+      A.playNote(midi, { instrument:'piano', when: A.now() + 0.05 + i * 0.42, dur: 1.1 });
+    });
+  }
+  function listen(target) {
+    listening = true;
+    const samples = [];
+    const buf = new Float32Array(analyser.fftSize);
+    const t0 = Date.now();
+    const tick = () => {
+      if (!listening) return;
+      analyser.getFloatTimeDomainData(buf);
+      const hz = detectPitch(buf, A.ensureCtx().sampleRate);
+      if (hz > 70 && hz < 1200) {
+        const midi = 69 + 12 * Math.log2(hz / 440);
+        samples.push(midi);
+        $('sing-note').textContent = T.midiName(Math.round(midi));
+      }
+      if (Date.now() - t0 < 3400) { raf = requestAnimationFrame(tick); return; }
+      finishListen(samples, target);
+    };
+    tick();
+  }
+  function finishListen(samples, target) {
+    listening = false;
+    $('sing-start').disabled = false;
+    $('sing-start').textContent = '▶ Próxima nota';
+    if (samples.length < 12) {
+      $('sing-status').textContent = 'Não ouvi tua voz direito';
+      $('sing-feedback').innerHTML = `<div class="feedback bad"><strong>Sem sinal suficiente.</strong>
+        <p style="margin-top:6px">Chega mais perto do microfone, canta "lááá" firme e tenta de novo.
+        Era o grau ${T.degreeInfo(degree).roman} (${SOLFEGE[degree]}).</p></div>`;
+      playResolution();
+      return;
+    }
+    samples.sort((a,b) => a-b);
+    const median = samples[Math.floor(samples.length/2)];
+    const targetClass = ((target % 12) + 12) % 12;
+    const sungClass = ((Math.round(median) % 12) + 12) % 12;
+    let cents = Math.round(100 * (median - Math.round(median)));
+    const hit = sungClass === targetClass;
+    if (hit) hits++;
+    if (hits >= 3 && pool.length < 7) {
+      const next = [6,2,3,7].find(d => !pool.includes(d));
+      if (next) { pool.push(next); toast(`Novo grau no jogo: ${T.degreeInfo(next).roman}`); }
+      hits = 0;
+    }
+    ST.recordAnswer({ degree, answered: hit ? degree : null, correct: hit, type:'cantar' });
+    $('sing-note').textContent = T.degreeInfo(degree).roman;
+    $('sing-status').textContent = hit ? 'Afinou com o grau ✓' : 'Quase — ouve a diferença';
+    $('sing-feedback').innerHTML = `<div class="feedback ${hit ? 'good' : 'bad'}">
+      <strong>${hit ? `✓ Era o ${T.degreeInfo(degree).roman} (${SOLFEGE[degree]}) e tu cantou ele`
+        : `Era o ${T.degreeInfo(degree).roman} (${SOLFEGE[degree]}); tu cantou perto de ${T.midiName(Math.round(median))}`}</strong>
+      <p style="margin-top:6px">${hit
+        ? `Desvio de ${Math.abs(cents)} cents — ${Math.abs(cents) <= 25 ? 'afinação de músico.' : 'dentro do grau, agora refina o centro da nota.'} ${esc(T.degreeInfo(degree).feel)}`
+        : `Antes de cantar, sente a gravidade: ${esc(T.degreeInfo(degree).feel)} Ouve a resolução até a casa e canta junto.`}</p>
+      <button class="btn ghost small-btn" id="sing-resolve" style="margin-top:10px">
+        ▶ Resolução ${SOLFEGE[degree]} → dó</button></div>`;
+    document.getElementById('sing-resolve').onclick = playResolution;
+    playResolution();
+    $('sing-score').textContent =
+      `Graus no jogo: ${pool.map(d=>T.degreeInfo(d).roman).join(' · ')} — acerta 3 pra entrar grau novo.`;
+  }
+  $('sing-start').onclick = async () => {
+    A.ensureCtx();
+    const ok = await ensureMic();
+    if (!ok) {
+      toast('Microfone não liberado — modo conferir sozinho.');
+      newRound(false); return;
+    }
+    newRound(true);
+  };
+  $('sing-nomic').onclick = () => { A.ensureCtx(); newRound(false); };
+  // limpa microfone ao sair da tela
+  const obs = new MutationObserver(() => {
+    if (route.name !== 'cantar') { cleanup(); obs.disconnect(); }
+  });
+  obs.observe(app, { childList: true });
 }

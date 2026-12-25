@@ -39,6 +39,35 @@ qualquer estilo, sem depender de partitura ou cifra.
 - **Offline e privado**: progresso só no aparelho (localStorage), service worker
   pra funcionar sem internet após o primeiro carregamento.
 
+## Base científica dos métodos
+
+- **Grau em contexto tonal, não intervalo isolado** — a hierarquia tonal
+  (Krumhansl) mostra que ouvimos notas pela estabilidade/função na tonalidade;
+  Karpinski argumenta que identificar intervalos fora de contexto pouco transfere
+  pra escuta tonal real. Por isso todo exercício sério do app estabelece a casa
+  com cadência **I–IV–V–I** antes do alvo (método funcional de Alain Benbassat)
+  e toca a **resolução até a tônica** depois da resposta.
+- **Cantar junto** — percepção e produção de altura compartilham infraestrutura
+  (acoplamento sensório-motor, linha de pesquisa de Pfordresher). O exercício
+  "Canta a fundamental" mede a voz pelo microfone e compara com o grau.
+- **Misturar e espaçar** — prática interleaved com feedback melhora retenção e
+  transferência vs. blocos; sessões curtas frequentes vencem maratonas; critério
+  de domínio (8/10) antes de avançar e revisão espaçada dos graus dominados.
+- **Por estilo** — gospel/pop/sertanejo usam o sistema de números de Nashville
+  (pensar em grau e transpor); conservatório segue a progressão clássica tipo
+  ABRSM (eco melódico → cadências → ditado, solfejo com dó móvel); bossa/jazz
+  treina ii–V–I como bloco com sétimas; forró treina os ciclos reais do gênero
+  nas tonalidades e no andamento dele.
+- **Honestidade** — nenhum método garante ouvido absoluto nem aprendizado
+  dormindo; o app promete o que a evidência sustenta: percepção funcional
+  treinável com prática deliberada e feedback.
+
+Fontes consultadas: Karpinski (MTO 27.2, 2021) sobre inferência da tônica;
+revisão de pedagogia auditiva (Journal of Music Theory Pedagogy, 2022);
+método funcional de Benbassat; literatura de acoplamento sensório-motor
+(Pfordresher); contextual interference + feedback em aprendizagem auditiva;
+sistema de números de Nashville; currículo auditivo ABRSM.
+
 ## Arquitetura
 
 ```

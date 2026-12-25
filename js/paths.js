@@ -22,6 +22,14 @@ export const PATHS = [
     instruments: ['piano', 'guitar', 'organ', 'strings', 'pad', 'band'], bpm: 88, beats: 4,
     seventh: true, inversions: true,
     keys: ['C','G','D','A','E','B','F','Bb','Eb','Ab','Db','F#'],
+    method: { basis: "Treinamento funcional por graus (Benbassat) + hierarquia tonal (Krumhansl) + prática deliberada espaçada e misturada.",
+      protocol: [
+      "Cadência I–IV–V–I estabelece a casa antes de cada alvo — o ouvido aprende função, não distância solta.",
+      "Resolução até a tônica depois de cada resposta, pra cimentar a relação do grau.",
+      "Cantar a fundamental (acoplamento sensório-motor) junto do reconhecimento.",
+      "Graus misturados em ordem aleatória (interleaving) com feedback imediato e contraste no erro.",
+      "Critério de domínio 8/10 e revisão espaçada: sessões curtas diárias vencem maratona.",
+      ] },
   },
   {
     id: 'gospel', name: 'Ouvido Gospel', ico: '⛪', color: 'orange',
@@ -40,6 +48,13 @@ export const PATHS = [
     ],
     instruments: ['pad', 'piano', 'band'], bpm: 72, beats: 4, seventh: true,
     keys: ['C','G','D','A','E','F','Bb','Eb'],
+    method: { basis: "Sistema de números de Nashville — o padrão de igrejas e estúdios: pensar em grau, transpor sem reescrever — sobre a base funcional.",
+      protocol: [
+      "Ciclo vi–IV–I–V reconhecido em qualquer tonalidade, porque louvor muda de tom conforme o vocalista.",
+      "Antecipação da ponte e da volta do refrão: prever o próximo grau é a habilidade do músico de igreja.",
+      "Pad/piano com sétimas, andamento de adoração, baixo marcando a fundamental.",
+      "Treino de transposição: mesma progressão, tonalidade nova a cada rodada.",
+      ] },
   },
   {
     id: 'forro', name: 'Ouvido do Forró', ico: '🪗', color: 'orange',
@@ -58,6 +73,13 @@ export const PATHS = [
     ],
     instruments: ['guitar', 'band'], bpm: 132, beats: 2, seventh: false,
     keys: ['D','G','A','E','C'],
+    method: { basis: "Aprendizagem por padrões de estilo com prática variada: mesmos graus, andamento e tonalidades reais do gênero.",
+      protocol: [
+      "I–V e I–IV–V em Ré, Sol, Lá e Mi — tonalidades da sanfona e do violão.",
+      "Andamento rápido (132 bpm) e troca a cada 2 tempos: reconhecimento tem que virar reflexo.",
+      "Baixo como pista principal, igual ao zabumba marcando a harmonia.",
+      "Velocidade sobe só depois da precisão: primeiro acertar devagar, depois no tempo do baião.",
+      ] },
   },
   {
     id: 'conservatorio', name: 'Ouvido Conservatório', ico: '🎼', color: 'teal',
@@ -76,6 +98,13 @@ export const PATHS = [
     ],
     instruments: ['piano', 'strings'], bpm: 76, beats: 4, seventh: false,
     keys: ['C','G','D','A','E','B','F','Bb','Eb','Ab','Db','F#'],
+    method: { basis: "Progressão clássica de formação auditiva (modelo ABRSM/Karpinski): eco melódico, cadências, ditado harmônico e solfejo com dó móvel.",
+      protocol: [
+      "Inferir a tônica primeiro — é o processo fundamental da escuta tonal (Karpinski).",
+      "Cadências perfeita, plagal, enganosa e meia identificadas no fim da frase.",
+      "Inversões e todas as tonalidades, inclusive bemóis: função acima de posição.",
+      "Cantar de volta (eco melódico) antes de nomear — produção e percepção juntas.",
+      ] },
     inversions: true,
   },
   {
@@ -94,6 +123,13 @@ export const PATHS = [
     ],
     instruments: ['guitar', 'piano'], bpm: 84, beats: 4, seventh: true,
     keys: ['C','F','Bb','Eb','G','D','A'],
+    method: { basis: "Harmonia funcional de jazz/bossa: ii–V–I em cadeia, sétimas como cor padrão e condução de vozes.",
+      protocol: [
+      "ii–V–I reconhecido como um bloco só (chunking), não três acordes soltos.",
+      "Sétimas diatônicas sempre presentes: a cor faz parte da identidade do grau.",
+      "Baixo desenhando a progressão — seguir a fundamental é seguir a harmonia.",
+      "Tonalidades de bemol entram cedo, como no repertório real.",
+      ] },
   },
   {
     id: 'pop', name: 'Ouvido Pop', ico: '🎤', color: 'orange',
@@ -110,6 +146,13 @@ export const PATHS = [
     ],
     instruments: ['band', 'piano'], bpm: 104, beats: 4, seventh: false,
     keys: ['C','G','D','A','E','F'],
+    method: { basis: "Sistema de números de Nashville aplicado ao ciclo de quatro acordes, com prática misturada de rotações.",
+      protocol: [
+      "I–V–vi–IV e suas rotações: reconhecer em que ponto do ciclo a música entrou.",
+      "Banda completa e andamento de rádio — o contexto real onde o ouvido vai trabalhar.",
+      "Antecipação: o ciclo é previsível, e prever é metade de tocar de ouvido.",
+      "Transposição constante entre tonalidades de violão e piano.",
+      ] },
   },
   {
     id: 'sertanejo', name: 'Ouvido Sertanejo', ico: '🤠', color: 'orange',
@@ -127,6 +170,13 @@ export const PATHS = [
     ],
     instruments: ['guitar', 'band'], bpm: 96, beats: 4, seventh: false,
     keys: ['G','D','A','E','C'],
+    method: { basis: "Sistema de números no violão: ciclos do modão ao universitário, com foco no vi da sofrência.",
+      protocol: [
+      "I–V–vi–IV e I–IV–V em Sol, Ré, Lá, Mi e Dó — tonalidades de roda de violão.",
+      "O vi como sinal emocional: reconhecer a queda pra sofrência antes dela chegar.",
+      "Antecipação do refrão: o V anuncia, o ouvido confirma.",
+      "Reconhecimento rápido pra acompanhar sem cifra, igual em roda de amigos.",
+      ] },
   },
 ];
 export const pathById = id => PATHS.find(p => p.id === id);
