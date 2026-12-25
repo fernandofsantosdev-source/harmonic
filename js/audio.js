@@ -87,7 +87,14 @@ function note(midi, when, dur, instrument, gainScale = 1) {
       env(0.30, Math.min(0.9, dur * 0.35), 0.26, Math.min(0.9, dur * 0.35)); break;
     }
     case 'organ': {
-      mk('sine', f, 0.8); mk('sine', f * 2, 0.45); mk('sine', f * 3, 0.22); mk('sine', f * 4, 0.14); mk('sine', f * 6, 0.06);
+      // drawbars Hammond: subgrave 16', fundamental, oitava, quinta, superagudos
+      mk('sine', f / 2, 0.38); mk('sine', f, 0.8); mk('sine', f * 2, 0.45);
+      mk('sine', f * 3, 0.22); mk('sine', f * 4, 0.14); mk('sine', f * 6, 0.06); mk('sine', f * 8, 0.03);
+      // Leslie: tremolo suave de amplitude
+      const leslie = ctx.createOscillator(); leslie.frequency.value = 5.8;
+      const leslieG = ctx.createGain(); leslieG.gain.value = 0.045;
+      leslie.connect(leslieG); leslieG.connect(out.gain);
+      track(leslie); leslie.start(when); leslie.stop(when + dur + 0.1);
       env(0.26, 0.03, 0.24, 0.12); break;
     }
     case 'strings': {

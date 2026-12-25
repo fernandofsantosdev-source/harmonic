@@ -11,6 +11,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 let currentSeq = null;          // sequência tocando (p/ cancelar ao trocar de tela)
 let sessionStart = null;        // início da sessão de treino atual
 
+const buzz = ok => { try { navigator.vibrate && navigator.vibrate(ok ? 35 : [45,40,45]); } catch(_){} };
 function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
@@ -77,7 +78,7 @@ function render() {
     exercicio:viewExercise, caminho:viewPath, curso:viewCourse, modulo:viewModule,
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
     diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation,
-    absoluto:viewAbsolute, ritmo:viewRhythm, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
+    absoluto:viewAbsolute, ritmo:viewRhythm, diario:viewDaily, estatisticas:viewStats, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
   (views[route.name] || viewHome)();
   const h = app.querySelector('h1');
   if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; }
@@ -146,13 +147,18 @@ function viewHome() {
     </div>
     <p class="tiny" style="margin-top:12px">${totalSeen} respostas registradas · tempo total de treino: ${fmtMin(s.totalSeconds)}</p></div>
 
+    <button class="menu-item" id="home-daily" style="margin-top:22px;--accent:#ff7a1a">
+      <div class="ico">🔥</div>
+      <div style="flex:1"><h3>Treino do dia · ~12 min</h3>
+      <p>Sessão montada do teu perfil: curso, ditado cantado, absoluto artificial e teu estilo.</p></div>
+      <span class="arrow">›</span></button>
     ${ST.S().profile
-      ? `<button class="menu-item" id="home-profile" style="margin-top:22px;--accent:#2dd4bf">
+      ? `<button class="menu-item" id="home-profile" style="margin-top:14px;--accent:#2dd4bf">
           <div class="ico">👂</div>
           <div style="flex:1"><h3>Teu perfil: ${esc(ST.S().profile.level)} · ${ST.S().profile.overall}%</h3>
           <p>Análise por habilidade, graus fortes/fracos e teu plano. Toca pra ver ou refazer o teste.</p></div>
           <span class="arrow">›</span></button>`
-      : `<button class="menu-item" id="home-profile" style="margin-top:22px;--accent:#2dd4bf">
+      : `<button class="menu-item" id="home-profile" style="margin-top:14px;--accent:#2dd4bf">
           <div class="ico">👂</div>
           <div style="flex:1"><h3>Primeiro: descobre teu nível</h3>
           <p>Teste de 18 perguntas que cria teu perfil do ouvido e diz exatamente por onde começar.</p></div>
@@ -193,6 +199,7 @@ function viewHome() {
   </div>`;
   bindHeader();
   document.getElementById('home-course').onclick = () => go('curso');
+  document.getElementById('home-daily').onclick = () => go('diario');
   document.getElementById('home-profile').onclick = () =>
     go(ST.S().profile ? 'perfil' : 'diagnostico');
   const rev = document.getElementById('home-review');
@@ -342,6 +349,7 @@ const EXERCISES = [
   { type:'interval',     ico:'↕', title:'Intervalos', desc:'Distância entre duas notas, sem precisar do nome delas.' },
   { type:'bass',         ico:'𝄢', title:'Ouvido de baixo', desc:'Segue a fundamental: que grau o baixo tá marcando?' },
   { type:'cadence',      ico:'⛪', title:'Cadências', desc:'Perfeita, plagal, enganosa ou meia — como a frase termina?' },
+  { type:'menor', ico:'🌑', title:'Campo menor', desc:'i, III, iv, V, VI, VII: sofrência, hino menor e descida andaluza pelo ouvido.' },
   { type:'absoluto', ico:'🎯', title:'Ouvido Absoluto Artificial', desc:'Memória de altura sem referência: nota isolada, qualquer oitava e timbre, nível por nível.' },
   { type:'acordes', ico:'🎹', title:'Qualidade de acordes', desc:'Maior, menor, diminuto, aumentado e sétimas — só pela cor.' },
   { type:'escalas', ico:'🪜', title:'Escalas e modos', desc:'Maior, menores, dórico, mixolídio e pentatônicas pelo ouvido.' },
@@ -607,7 +615,7 @@ const GENERATORS = {
   compare: genCompare, function: genFunction, recognition: () => genRecognition(),
   application: () => genRecognition(Math.random() < 0.6 ? 'louvor' : 'pop'),
   anticipation: genAnticipation, interval: genInterval, bass: genBass, cadence: genCadence,
-  acordes: genChordQuality, escalas: genScale,
+  acordes: genChordQuality, escalas: genScale, menor: genMinorRecognition,
 };
 const EXERCISE_TITLES = Object.fromEntries(EXERCISES.map(e => [e.type, e.title]));
 EXERCISE_TITLES['degree-focus'] = 'Reconhecer o grau';
@@ -1603,6 +1611,7 @@ function viewCourseTraining() {
     if (answered) return;
     answered = true;
     const correct = chosen === q.target;
+    buzz(correct);
     if (correct) score++;
     ST.recordAnswer({ degree: q.target, answered: chosen, correct,
       ms: Date.now() - qStart, type: 'curso' });
@@ -2709,4 +2718,177 @@ function viewRhythm() {
   }
   $('rh-start').onclick = newRound;
   renderSlots(false);
+}
+
+// ---------- CAMPO MENOR (exercício) ----------
+function genMinorRecognition() {
+  const key = T.rand(T.MINOR_KEYS);
+  const prog = T.rand(T.MINOR_PROGRESSIONS);
+  const s = settings();
+  const instrument = T.rand(['piano','organ','guitar','pad']);
+  return {
+    prompt: 'Progressão no campo menor: responde grau por grau',
+    sub: `${key.name}, ${A.INSTRUMENTS.find(i=>i.id===instrument).name.toLowerCase()}. ` +
+      'Lembra: o V é maior (sensível do harmônico), o III e o VI são a luz dentro do menor.',
+    play: () => { A.ensureCtx(); stopAudio();
+      currentSeq = A.playSequence(
+        prog.degrees.map(d => T.minorChord(key, d, s.seventh)),
+        { bpm: Math.max(s.bpm, 66), beatsPerChord: 3, instrument, bass: true });
+      return currentSeq.promise; },
+    answers: T.MINOR_DEGREES.map(d => ({ value: d.n, label: d.roman, sub: d.name })),
+    multi: prog.degrees,
+    explain: () => `Era ${prog.name} em ${key.name}. ${prog.ctx}`,
+    record: {},
+  };
+}
+
+// ---------- TREINO DO DIA ----------
+function viewDaily() {
+  const s = ST.S();
+  const ranking = ST.degreeRanking();
+  const weakest = ranking[ranking.length - 1];
+  const dueReview = COURSE_ORDER.find(d => { const c = s.course[d];
+    return c && (c.mastered || c.stage > 0) && c.lastTrained &&
+      (Date.now() - new Date(c.lastTrained)) > 2 * 864e5; });
+  const courseDegree = dueReview || COURSE_ORDER.find(d => !courseState(d).mastered) || 1;
+  const courseStage = Math.max(1, Math.min(5, courseState(courseDegree).stage || 1));
+  const path = (s.profile && pathById(s.profile.goal)) || PATHS[0];
+  const steps = [
+    { ico:'🎓', title: dueReview
+        ? `Revisão espaçada: grau ${T.degreeInfo(dueReview).roman}`
+        : `Curso dos graus: ${T.degreeInfo(courseDegree).roman} · fase ${courseStage}`,
+      desc:'O núcleo do método funcional. 10 perguntas com critério.',
+      mins: 4, go: () => go('curso-treino', { degree: courseDegree, stage: courseStage }) },
+    { ico:'✍️', title:'Ditado melódico cantado',
+      desc:'Ouvir, guardar e produzir: 3 frases cantadas de volta.',
+      mins: 3, go: () => go('ditado') },
+    { ico:'🎯', title:`Ouvido Absoluto Artificial · nível ${s.absolute.level}`,
+      desc:'Memória de altura sem referência. 12 notas, sem colar em intervalo.',
+      mins: 2, go: () => go('absoluto') },
+    { ico:path.ico, title:`${path.name}: reconhecimento no estilo`,
+      desc:'Aplicar tudo no repertório que tu quer tocar.',
+      mins: 3, go: () => go('exercicio', { type:'path', pathId: path.id }) },
+  ];
+  const doneKey = 'harmonic-daily-' + new Date().toISOString().slice(0,10);
+  let done = [];
+  try { done = JSON.parse(sessionStorage.getItem(doneKey) || '[]'); } catch (_) {}
+  app.innerHTML = `<div class="view">${header('treino do dia')}
+    <section class="hero">
+      <h1>Treino do dia<br><span class="orange">~12 minutos</span></h1>
+      <p>Montado do teu perfil: ${s.profile
+        ? `nível ${esc(s.profile.level)}, ponto fraco ${weakest ? 'grau ' + T.degreeInfo(weakest.n).roman : 'em calibração'}`
+        : 'sem perfil ainda — faz o teste de nível pra personalizar de verdade'}.
+      Curto, misturado e com feedback: é assim que a pesquisa diz que fixa.</p>
+      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    </section>
+    <div class="grid" style="margin-top:18px">
+      ${steps.map((st, i) => `<div class="menu-item" style="--accent:${done.includes(i) ? '#34d399' : '#ff7a1a'}">
+        <div class="ico">${done.includes(i) ? '✓' : st.ico}</div>
+        <div style="flex:1"><h3>${i+1}. ${st.title} <span class="tiny">· ~${st.mins} min</span></h3>
+        <p>${st.desc}</p></div>
+        <button class="btn ${done.includes(i) ? 'ghost' : 'primary'} small-btn" data-daily="${i}">
+          ${done.includes(i) ? 'Refazer' : 'Começar'}</button>
+      </div>`).join('')}
+    </div>
+    ${done.length >= steps.length
+      ? `<div class="card center" style="margin-top:16px;border-color:rgba(52,211,153,.5)">
+          <h3>Dia fechado. 🏆</h3>
+          <p class="small" style="margin-top:6px">Dorme bem: a consolidação acontece no sono.
+          Amanhã o plano se remonta com teus dados novos.</p></div>`
+      : `<p class="tiny center" style="margin-top:16px">Marca cada passo ao voltar aqui —
+        o progresso do dia fica salvo nesta sessão.</p>`}
+    <button class="btn ghost block" id="daily-stats" style="margin-top:16px">📊 Ver minhas estatísticas</button>
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-daily]').forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.daily);
+    if (!done.includes(i)) {
+      done.push(i);
+      try { sessionStorage.setItem(doneKey, JSON.stringify(done)); } catch (_) {}
+    }
+    steps[i].go();
+  });
+  document.getElementById('daily-stats').onclick = () => go('estatisticas');
+}
+
+// ---------- ESTATÍSTICAS ----------
+function viewStats() {
+  const s = ST.S();
+  const days = Array.from({length: 14}, (_, i) => {
+    const d = new Date(Date.now() - (13 - i) * 864e5);
+    const k = d.toISOString().slice(0,10);
+    return { label: `${d.getDate()}/${d.getMonth()+1}`, min: Math.round((s.days[k] || 0) / 60) };
+  });
+  const maxMin = Math.max(1, ...days.map(d => d.min));
+  const totalAnswers = [1,2,3,4,5,6,7].reduce((a,d) => a + s.degrees[d].seen, 0);
+  const totalCorrect = [1,2,3,4,5,6,7].reduce((a,d) => a + s.degrees[d].correct, 0);
+  const byType = Object.entries(s.byType || {})
+    .map(([k,v]) => ({ k, pct: v.seen ? Math.round(100*v.correct/v.seen) : 0, seen: v.seen }))
+    .filter(x => x.seen >= 3).sort((a,b) => b.pct - a.pct);
+  const byKey = Object.entries(s.byKey || {})
+    .map(([k,v]) => ({ name: T.keyById(k).name, pct: v.seen ? Math.round(100*v.correct/v.seen) : 0, seen: v.seen }))
+    .filter(x => x.seen >= 3).sort((a,b) => a.pct - b.pct);
+  const confs = Object.entries(s.confusions || {})
+    .map(([k,n]) => { const [a,b] = k.split('>').map(Number); return { a, b, n }; })
+    .sort((x,y) => y.n - x.n).slice(0, 5);
+  const TYPE_NAMES = { compare:'Comparação', function:'Funções', recognition:'Reconhecimento',
+    anticipation:'Antecipação', interval:'Intervalos', bass:'Baixo', cadence:'Cadências',
+    curso:'Curso dos graus', diagnostico:'Teste de nível', cantar:'Canta a fundamental',
+    ditado:'Ditado melódico', path:'Caminhos', application:'Louvor & pop' };
+  app.innerHTML = `<div class="view">${header('estatísticas')}
+    <h1>Teu ouvido em números</h1>
+    <div class="grid cols3" style="margin-top:18px">
+      <div class="card center"><div class="stat-num">${Math.round(s.totalSeconds/60)}</div>
+        <div class="stat-label">minutos treinados</div></div>
+      <div class="card center"><div class="stat-num">${totalAnswers}</div>
+        <div class="stat-label">respostas dadas</div></div>
+      <div class="card center"><div class="stat-num">${totalAnswers ? Math.round(100*totalCorrect/totalAnswers) : 0}%</div>
+        <div class="stat-label">precisão geral</div></div>
+    </div>
+    <h2>Últimos 14 dias</h2>
+    <div class="card">
+      <div style="display:flex;align-items:flex-end;gap:5px;height:110px">
+        ${days.map(d => `<div style="flex:1;text-align:center">
+          <div style="height:${Math.max(3, Math.round(84*d.min/maxMin))}px;border-radius:6px 6px 2px 2px;
+            background:linear-gradient(180deg,var(--orange2),var(--orange));
+            ${d.min ? '' : 'opacity:.18'}"></div>
+          <div class="tiny" style="margin-top:5px">${d.label}</div>
+          <div class="tiny">${d.min ? d.min + 'm' : ''}</div></div>`).join('')}
+      </div>
+      <p class="tiny" style="margin-top:10px">Consistência vence intensidade: barra todo dia,
+      mesmo pequena, é o padrão de quem desenvolve ouvido de verdade.</p>
+    </div>
+    ${byType.length ? `<h2>Precisão por tipo de treino</h2>
+    <div class="card"><div class="bars">
+      ${byType.map(t => `<div class="bar-row" style="grid-template-columns:1fr 120px 64px">
+        <span>${TYPE_NAMES[t.k] || t.k}</span>
+        <div class="bar-track"><div class="bar-fill ${t.pct<55?'low':''}" style="width:${t.pct}%"></div></div>
+        <span class="small">${t.pct}% · ${t.seen}</span></div>`).join('')}
+    </div></div>` : ''}
+    ${confs.length ? `<h2>Confusões mais frequentes</h2>
+    <div class="card"><div class="grid" style="gap:9px">
+      ${confs.map(c => `<div class="row" style="justify-content:space-between">
+        <span>Ouviu <strong>${T.degreeInfo(c.a).roman}</strong>, respondeu <strong>${T.degreeInfo(c.b).roman}</strong></span>
+        <span class="chip">${c.n}×</span></div>`).join('')}
+    </div>
+    <button class="btn ghost block" id="stats-conf" style="margin-top:14px">
+      ◎ Treinar a confusão principal: ${T.degreeInfo(confs[0].a).roman} × ${T.degreeInfo(confs[0].b).roman}</button>
+    </div>` : ''}
+    ${byKey.length ? `<h2>Tonalidades que mais te pegam</h2>
+    <div class="card"><div class="bars">
+      ${byKey.slice(0,6).map(k => `<div class="bar-row" style="grid-template-columns:1fr 120px 64px">
+        <span>${k.name}</span>
+        <div class="bar-track"><div class="bar-fill ${k.pct<55?'low':''}" style="width:${k.pct}%"></div></div>
+        <span class="small">${k.pct}% · ${k.seen}</span></div>`).join('')}
+    </div></div>` : ''}
+    ${s.sessions.length ? `<h2>Últimas sessões</h2>
+    <div class="card"><div class="grid" style="gap:9px">
+      ${[...s.sessions].slice(-8).reverse().map(x => `<div class="row" style="justify-content:space-between">
+        <span>${esc(x.type)} <span class="tiny">· ${new Date(x.date).toLocaleDateString('pt-BR')}</span></span>
+        <span class="small">${x.total ? `${x.correct}/${x.total} · ` : ''}${fmtMin(x.seconds)}</span></div>`).join('')}
+    </div></div>` : ''}
+  </div>`;
+  bindHeader();
+  const sc = document.getElementById('stats-conf');
+  if (sc) sc.onclick = () => go('exercicio', { type:'confusion', a: confs[0].a, b: confs[0].b });
 }

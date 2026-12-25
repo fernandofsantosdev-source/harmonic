@@ -196,3 +196,36 @@ export function shuffle(arr) {
   }
   return a;
 }
+
+// ---------- CAMPO MENOR (natural + V maior do harmônico) ----------
+export const MINOR_KEYS = [
+  { id:'Am', name:'Lá menor', tonic:57 }, { id:'Em', name:'Mi menor', tonic:52 },
+  { id:'Bm', name:'Si menor', tonic:59 }, { id:'F#m', name:'Fá# menor', tonic:54 },
+  { id:'Dm', name:'Ré menor', tonic:50 }, { id:'Gm', name:'Sol menor', tonic:55 },
+  { id:'Cm', name:'Dó menor', tonic:60 }, { id:'Fm', name:'Fá menor', tonic:53 },
+];
+export const MINOR_DEGREES = [
+  { n:1, roman:'i',   root:0,  quality:'min', name:'Tônica menor', feel:'Casa com coração apertado: repouso melancólico.' },
+  { n:2, roman:'ii°', root:2,  quality:'dim', name:'Supertônica diminuta', feel:'Instável, prepara o V com urgência.' },
+  { n:3, roman:'III', root:3,  quality:'maj', name:'Relativa maior', feel:'A luz dentro do menor: respiro e esperança.' },
+  { n:4, roman:'iv',  root:5,  quality:'min', name:'Subdominante menor', feel:'Afastamento escuro, clima de lamento.' },
+  { n:5, roman:'V',   root:7,  quality:'maj', name:'Dominante (harmônico)', feel:'Tensão máxima: a sensível puxa pro i sem piedade.' },
+  { n:6, roman:'VI',  root:8,  quality:'maj', name:'Submediante maior', feel:'Elevação emotiva, o acorde do refrão de sofrência.' },
+  { n:7, roman:'VII', root:10, quality:'maj', name:'Subtônica', feel:'Volta suave pra casa, sem a urgência do V.' },
+];
+const QUALITY_IV = { maj:[0,4,7], min:[0,3,7], dim:[0,3,6] };
+export function minorChord(key, degree, seventh = false) {
+  const info = MINOR_DEGREES[degree - 1];
+  const root = key.tonic + info.root;
+  const iv = [...QUALITY_IV[info.quality]];
+  if (seventh) iv.push(info.quality === 'maj' && degree === 5 ? 10 : info.quality === 'dim' ? 9 : 10);
+  return { notes: iv.map(i => root + i), bass: root - 12, degree, root };
+}
+export const MINOR_PROGRESSIONS = [
+  { name:'i – VI – III – VII', degrees:[1,6,3,7], ctx:'O ciclo da sofrência e do pop menor: gira sem nunca pousar de vez.' },
+  { name:'i – iv – V – i', degrees:[1,4,5,1], ctx:'Hino menor clássico: lamento, tensão, casa.' },
+  { name:'i – VII – VI – V', degrees:[1,7,6,5], ctx:'Descida andaluza: o baixo desce degrau a degrau até o V.' },
+  { name:'ii° – V – i', degrees:[2,5,1], ctx:'Cadência menor de conservatório e bossa.' },
+  { name:'i – VI – iv – V', degrees:[1,6,4,5], ctx:'Balada menor: eleva no VI, escurece no iv, resolve.' },
+  { name:'i – III – VII – VI', degrees:[1,3,7,6], ctx:'Respiro na relativa maior antes de voltar pro escuro.' },
+];
