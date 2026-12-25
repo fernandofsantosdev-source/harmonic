@@ -5,12 +5,12 @@ export const PATHS = [
     id: 'completo', name: 'Ouvido Completo', ico: '👂', color: 'orange',
     tagline: 'O caminho principal: tudo junto, sem ficar refém de um estilo',
     desc: 'O treino completo do HARMONIC: os sete graus, as doze tonalidades, todos os ' +
-      'timbres e progressões de gospel, forró, conservatório, bossa, pop e sertanejo ' +
+      'timbres e progressões assembleianas, de forró, conservatório, bossa, pop e sertanejo ' +
       'misturadas. Quem reconhece função em qualquer contexto toca em qualquer lugar — ' +
       'é esse ouvido que os outros caminhos alimentam.',
     focus: [1, 2, 3, 4, 5, 6, 7],
     progressions: [
-      { name: 'vi – IV – I – V', degrees: [6,4,1,5], ctx: 'Ciclo gospel/pop.' },
+      { name: 'vi – IV – I – V', degrees: [6,4,1,5], ctx: 'Ciclo de corinho e pop.' },
       { name: 'I – IV – V – I', degrees: [1,4,5,1], ctx: 'Base clássica e do forró.' },
       { name: 'ii – V – I', degrees: [2,5,1], ctx: 'Cadência de conservatório e bossa.' },
       { name: 'I – V – vi – IV', degrees: [1,5,6,4], ctx: 'Ciclo pop/sertanejo.' },
@@ -32,28 +32,32 @@ export const PATHS = [
       ] },
   },
   {
-    id: 'gospel', name: 'Ouvido Gospel', ico: '⛪', color: 'orange',
-    tagline: 'Louvor congregacional: ciclos que giram e emocionam',
-    desc: 'O ouvido de quem toca na igreja: reconhecer o ciclo vi–IV–I–V em qualquer tonalidade, ' +
-      'sentir a ponte subindo e antecipar a volta do refrão sem olhar a cifra. Pad e piano, ' +
-      'acordes com sétima e andamento de adoração.',
-    focus: [6, 4, 1, 5, 2],
+    id: 'gospel', name: 'Ouvido Assembleiano', ico: '⛪', color: 'orange',
+    tagline: 'Modo raiz: Harpa Cristã, hino e culto de domingo à noite',
+    desc: 'O ouvido raiz da Assembleia: hino da Harpa, órgão segurando a congregação, ' +
+      'tríade limpa e baixo marcando a fundamental. Aqui o jogo é I–IV–V bem sentido, ' +
+      'o IV–I do "amém", o ii–V–I de final de frase e a subida de meio tom no refrão final ' +
+      'que levanta a igreja inteira. Sem cifra, sem firula — só ouvido e coração.',
+    focus: [1, 4, 5, 6, 2],
     progressions: [
-      { name: 'vi – IV – I – V', degrees: [6,4,1,5], ctx: 'O ciclo-mãe do louvor contemporâneo.' },
-      { name: 'I – V – vi – IV', degrees: [1,5,6,4], ctx: 'Refrão congregacional clássico.' },
-      { name: 'I – IV – vi – V', degrees: [1,4,6,5], ctx: 'O vi segura a emoção antes do V relançar.' },
-      { name: 'IV – V – iii – vi', degrees: [4,5,3,6], ctx: 'Ponte que sobe e cai no vi.' },
-      { name: 'ii – V – I', degrees: [2,5,1], ctx: 'Final de frase e virada pra estrofe.' },
-      { name: 'I – vi – IV – V', degrees: [1,6,4,5], ctx: 'Balada de adoração, clima de altar.' },
+      { name: 'I – IV – V – I', degrees: [1,4,5,1], ctx: 'A espinha dorsal do hino da Harpa: casa, elevação, tensão, casa.' },
+      { name: 'IV – I (o amém)', degrees: [4,1], ctx: 'Cadência plagal: o "amém" no fim do hino, repouso solene.' },
+      { name: 'I – vi – IV – V', degrees: [1,6,4,5], ctx: 'Hino emotivo, clima de apelo e consagração.' },
+      { name: 'ii – V – I', degrees: [2,5,1], ctx: 'Final de frase bem resolvido, jeito de organista raiz.' },
+      { name: 'I – IV – I – V', degrees: [1,4,1,5], ctx: 'Pergunta e resposta da estrofe, congregação cantando junto.' },
+      { name: 'vi – IV – I – V', degrees: [6,4,1,5], ctx: 'Corinho e louvor congregacional: o ciclo que gira no culto.' },
+      { name: 'I – V – vi – IV', degrees: [1,5,6,4], ctx: 'Refrão que a igreja pega na primeira vez.' },
+      { name: 'IV – V – iii – vi', degrees: [4,5,3,6], ctx: 'Ponte de hino moderno, sobe e cai no vi.' },
     ],
-    instruments: ['pad', 'piano', 'band'], bpm: 72, beats: 4, seventh: true,
-    keys: ['C','G','D','A','E','F','Bb','Eb'],
-    method: { basis: "Sistema de números de Nashville — o padrão de igrejas e estúdios: pensar em grau, transpor sem reescrever — sobre a base funcional.",
+    instruments: ['organ', 'piano', 'band'], bpm: 76, beats: 4, seventh: false,
+    keys: ['C','G','D','F','Bb','Eb','A','E'],
+    method: { basis: "Sistema de números de Nashville — pensar em grau e transpor sem reescrever, do jeito que músico de igreja trabalha quando o tom muda pro vocalista — sobre a base funcional, no repertório raiz assembleiano.",
       protocol: [
-      "Ciclo vi–IV–I–V reconhecido em qualquer tonalidade, porque louvor muda de tom conforme o vocalista.",
-      "Antecipação da ponte e da volta do refrão: prever o próximo grau é a habilidade do músico de igreja.",
-      "Pad/piano com sétimas, andamento de adoração, baixo marcando a fundamental.",
-      "Treino de transposição: mesma progressão, tonalidade nova a cada rodada.",
+      "Hino da Harpa como escola: I–IV–V sentido no osso antes de qualquer acorde bonito.",
+      "Cadência do amém (IV–I) e final de frase ii–V–I reconhecidos de olhos fechados.",
+      "Órgão e piano com tríade limpa, baixo na fundamental — igual ao culto, sem sétima jazzística.",
+      "Transposição constante: mesma progressão, tonalidade nova a cada rodada, porque hino muda de tom conforme quem canta.",
+      "Antecipação da subida de meio tom no refrão final: sentir a modulação chegando é ouvido assembleiano raiz.",
       ] },
   },
   {

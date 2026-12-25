@@ -1677,7 +1677,7 @@ function viewDiagnostic() {
   // passo 1: objetivo
   if (!route.params.goal) {
     const goals = [
-      { id:'gospel', ico:'⛪', name:'Tocar louvor / igreja', desc:'Reconhecer o ciclo e acompanhar sem cifra.' },
+      { id:'gospel', ico:'⛪', name:'Tocar na igreja — assembleiano raiz', desc:'Harpa, hino e corinho: reconhecer I–IV–V e acompanhar sem cifra.' },
       { id:'forro', ico:'🪗', name:'Forró e música popular', desc:'Troca rápida de acorde, ouvido de roda.' },
       { id:'conservatorio', ico:'🎼', name:'Formação / conservatório', desc:'Ditado harmônico, cadências e rigor.' },
       { id:'completo', ico:'👂', name:'Ouvido completo', desc:'Tudo: qualquer estilo, qualquer tonalidade.' },

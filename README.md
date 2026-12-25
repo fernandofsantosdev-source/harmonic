@@ -16,7 +16,7 @@ qualquer estilo, sem depender de partitura ou cifra.
 - **Motor de áudio sintetizado** (Web Audio, sem arquivos): piano, violão, órgão,
   cordas, pad, baixo e banda completa; acordes maiores/menores/diminutos, sétimas
   diatônicas, inversões e voicings abertos; 12 tonalidades.
-- **Caminhos de Ouvido** — Ouvido Completo (principal), Gospel, Forró, Conservatório, Bossa & MPB, Pop e
+- **Caminhos de Ouvido** — Ouvido Completo (principal), Assembleiano (modo raiz), Forró, Conservatório, Bossa & MPB, Pop e
   Sertanejo: cada estilo com progressões, timbre, andamento, tonalidades e graus
   de foco próprios, treino de reconhecimento no estilo e imersão configurada.
 - **Exercícios**: comparação repouso/tensão/preparação, funções, reconhecimento de
@@ -53,7 +53,7 @@ qualquer estilo, sem depender de partitura ou cifra.
 - **Misturar e espaçar** — prática interleaved com feedback melhora retenção e
   transferência vs. blocos; sessões curtas frequentes vencem maratonas; critério
   de domínio (8/10) antes de avançar e revisão espaçada dos graus dominados.
-- **Por estilo** — gospel/pop/sertanejo usam o sistema de números de Nashville
+- **Por estilo** — assembleiano/pop/sertanejo usam o sistema de números de Nashville
   (pensar em grau e transpor); conservatório segue a progressão clássica tipo
   ABRSM (eco melódico → cadências → ditado, solfejo com dó móvel); bossa/jazz
   treina ii–V–I como bloco com sétimas; forró treina os ciclos reais do gênero
