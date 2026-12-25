@@ -16,7 +16,7 @@ qualquer estilo, sem depender de partitura ou cifra.
 - **Motor de áudio sintetizado** (Web Audio, sem arquivos): piano, violão, órgão,
   cordas, pad, baixo e banda completa; acordes maiores/menores/diminutos, sétimas
   diatônicas, inversões e voicings abertos; 12 tonalidades.
-- **Caminhos de Ouvido** — Gospel, Forró, Conservatório, Bossa & MPB, Pop e
+- **Caminhos de Ouvido** — Ouvido Completo (principal), Gospel, Forró, Conservatório, Bossa & MPB, Pop e
   Sertanejo: cada estilo com progressões, timbre, andamento, tonalidades e graus
   de foco próprios, treino de reconhecimento no estilo e imersão configurada.
 - **Exercícios**: comparação repouso/tensão/preparação, funções, reconhecimento de

@@ -2,6 +2,28 @@
 // andamento, tonalidades e graus de foco do jeito que ele realmente soa.
 export const PATHS = [
   {
+    id: 'completo', name: 'Ouvido Completo', ico: '👂', color: 'orange',
+    tagline: 'O caminho principal: tudo junto, sem ficar refém de um estilo',
+    desc: 'O treino completo do HARMONIC: os sete graus, as doze tonalidades, todos os ' +
+      'timbres e progressões de gospel, forró, conservatório, bossa, pop e sertanejo ' +
+      'misturadas. Quem reconhece função em qualquer contexto toca em qualquer lugar — ' +
+      'é esse ouvido que os outros caminhos alimentam.',
+    focus: [1, 2, 3, 4, 5, 6, 7],
+    progressions: [
+      { name: 'vi – IV – I – V', degrees: [6,4,1,5], ctx: 'Ciclo gospel/pop.' },
+      { name: 'I – IV – V – I', degrees: [1,4,5,1], ctx: 'Base clássica e do forró.' },
+      { name: 'ii – V – I', degrees: [2,5,1], ctx: 'Cadência de conservatório e bossa.' },
+      { name: 'I – V – vi – IV', degrees: [1,5,6,4], ctx: 'Ciclo pop/sertanejo.' },
+      { name: 'I – vi – ii – V', degrees: [1,6,2,5], ctx: 'Turnaround completo.' },
+      { name: 'IV – V – iii – vi', degrees: [4,5,3,6], ctx: 'Ponte de louvor.' },
+      { name: 'I – iii – IV – V', degrees: [1,3,4,5], ctx: 'Subida por graus conjuntos.' },
+      { name: 'V – vi – IV – I', degrees: [5,6,4,1], ctx: 'Resolução enganosa que se recupera.' },
+    ],
+    instruments: ['piano', 'guitar', 'organ', 'strings', 'pad', 'band'], bpm: 88, beats: 4,
+    seventh: true, inversions: true,
+    keys: ['C','G','D','A','E','B','F','Bb','Eb','Ab','Db','F#'],
+  },
+  {
     id: 'gospel', name: 'Ouvido Gospel', ico: '⛪', color: 'orange',
     tagline: 'Louvor congregacional: ciclos que giram e emocionam',
     desc: 'O ouvido de quem toca na igreja: reconhecer o ciclo vi–IV–I–V em qualquer tonalidade, ' +
