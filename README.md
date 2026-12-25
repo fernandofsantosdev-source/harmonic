@@ -1,0 +1,76 @@
+# HARMONIC — sente a harmonia
+
+Treinamento de percepção harmônica e reconhecimento auditivo de funções musicais.
+O objetivo não é decorar nome de acorde: é **sentir** repouso, tensão, preparação
+e resolução, e reconhecer graus e progressões pelo ouvido — em louvor, pop e
+qualquer estilo, sem depender de partitura ou cifra.
+
+**Usar agora:** https://fernandofsantosdev-source.github.io/harmonic/
+(no celular: menu do navegador → "Adicionar à tela inicial" pra instalar como app)
+
+## O que funciona
+
+- **Trilha em 6 etapas** — graus um a um (sensação, comportamento, relação com a
+  tônica), comparação auditiva, funções T/S/D, reconhecimento de graus,
+  antecipação harmônica e aplicação em progressões de louvor/pop.
+- **Motor de áudio sintetizado** (Web Audio, sem arquivos): piano, violão, órgão,
+  cordas, pad, baixo e banda completa; acordes maiores/menores/diminutos, sétimas
+  diatônicas, inversões e voicings abertos; 12 tonalidades.
+- **Caminhos de Ouvido** — Gospel, Forró, Conservatório, Bossa & MPB, Pop e
+  Sertanejo: cada estilo com progressões, timbre, andamento, tonalidades e graus
+  de foco próprios, treino de reconhecimento no estilo e imersão configurada.
+- **Exercícios**: comparação repouso/tensão/preparação, funções, reconhecimento de
+  progressão grau a grau, antecipação (aceita respostas justificáveis e explica),
+  intervalos, ouvido de baixo e cadências.
+- **Treinamento adaptativo**: registra acertos por grau, confusões (ex.: IV×V),
+  tempo de resposta, tonalidade e tipo de exercício; sorteia mais o que tu erra
+  e monta treino focado no par mais confundido.
+- **Modo Imersão**: sessões de 15–120 min ou duração livre, 6 perfis
+  (familiarização, funções, graus, progressões, baixo, revisão), variação de
+  tonalidade/timbre, com/sem baixo, narração opcional, silêncio configurável,
+  temporizador e fade-out.
+- **Modo Descanso**: progressões suaves, teto de volume, tela apagada e
+  fade-out gradual. Ouvir durante o sono não tem eficácia de aprendizagem
+  garantida — é exposição sonora experimental, não método comprovado.
+- **Personalizado**: monta progressões (preset de louvor vi–IV–I–V), qualquer
+  tonalidade/timbre/andamento, sétimas, loop, salvar e favoritar referências.
+- **Dashboard**: meta diária, sequência de dias, acertos, grau forte/fraco,
+  gráfico por grau, últimas sessões e recomendação de próximo passo.
+- **Offline e privado**: progresso só no aparelho (localStorage), service worker
+  pra funcionar sem internet após o primeiro carregamento.
+
+## Arquitetura
+
+```
+index.html          shell + navegação
+css/app.css         identidade visual (preto/grafite, laranja, verde-água)
+js/theory.js        motor de teoria puro e testável (graus, funções, progressões)
+js/audio.js         síntese Web Audio (timbres, sequências, fade, reverb gerado)
+js/store.js         persistência local + adaptativo (pesos, confusões, recomendação)
+js/app.js           telas e exercícios
+tests/              testes do motor de teoria: node tests/theory.test.mjs
+sw.js               offline
+```
+
+Sem dependências e sem build: qualquer servidor estático roda. A mesma base
+empacota pra Android/iOS com Capacitor e pra Windows com Electron — o motor de
+áudio e a teoria não mudam.
+
+## Rodar local
+
+```bash
+python3 -m http.server 8000
+# abre http://localhost:8000
+node tests/theory.test.mjs
+```
+
+## Pendente / próximos passos honestos
+
+- APK Android assinado (Capacitor) e reprodução em segundo plano garantida pelo
+  sistema — no navegador, o áudio pode pausar com a tela bloqueada em alguns
+  aparelhos; o app avisa e permite retomar.
+- Campo menor (harmônico/melódico), dominantes secundárias e empréstimo modal.
+- Sincronização de progresso entre aparelhos (hoje é local por design).
+- Amostras reais de piano/violão como alternativa à síntese.
+
+Feito por Fernando Fernandes Santos.
