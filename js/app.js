@@ -22,6 +22,12 @@ function stopAudio() {
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 const settings = () => ST.S().settings;
+const PATH_ACCENTS = { completo:'#ff7a1a', gospel:'#ffb020', forro:'#4ade80',
+  conservatorio:'#2dd4bf', bossa:'#38bdf8', pop:'#f472b6', sertanejo:'#f59e0b' };
+const waveBars = () => Array.from({length: 36}, (_, i) => {
+  const h = 22 + Math.round(66 * Math.abs(Math.sin(i * 0.62)) * (0.55 + 0.45 * Math.sin(i * 1.7)));
+  return `<i style="height:${h}%;animation-delay:${(i * 0.055).toFixed(2)}s"></i>`;
+}).join('');
 const curKey = () => T.keyById(settings().keyId);
 const randomKey = () => T.rand(T.KEYS);
 function speak(text) {
@@ -81,11 +87,14 @@ function viewHome() {
   const ranking = ST.degreeRanking().sort((a,b) => a.n - b.n);
   const totalSeen = ranking.reduce((x,d) => x + d.seen, 0);
   app.innerHTML = `<div class="view">${header()}
-    <h1>Teu ouvido,<br><span class="orange">tua harmonia.</span></h1>
-    <p style="margin-top:8px">Reconhece graus e funções pelo sentimento — repouso, tensão,
-    preparação e resolução — sem depender de cifra.</p>
+    <section class="hero">
+      <h1>Teu ouvido,<br><span class="orange">tua harmonia.</span></h1>
+      <p>Reconhece graus e funções pelo sentimento — repouso, tensão,
+      preparação e resolução — sem depender de cifra.</p>
+      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    </section>
 
-    <div class="card" style="margin-top:20px">
+    <div class="card" style="margin-top:16px">
       <div class="row" style="justify-content:space-between">
         <div><div class="stat-label">Meta de hoje</div>
         <div class="stat-num">${fmtMin(todaySec)} <span class="small">/ ${settings().goalMin}min</span></div></div>
@@ -121,8 +130,9 @@ function viewHome() {
     <p class="small" style="margin-bottom:12px">Cada estilo treina o ouvido do seu jeito:
     progressões, timbre, andamento e tonalidades típicas.</p>
     <div class="grid cols2">
-      ${PATHS.map(p => `<button class="menu-item" data-path="${p.id}">
-        <div class="ico ${p.color==='teal'?'teal':''}">${p.ico}</div>
+      ${PATHS.map(p => `<button class="menu-item" data-path="${p.id}"
+          style="--accent:${PATH_ACCENTS[p.id] || '#ff7a1a'}">
+        <div class="ico">${p.ico}</div>
         <div><h3>${p.name}</h3><p>${p.tagline}</p></div><span class="arrow">›</span></button>`).join('')}
     </div>
 
@@ -911,11 +921,12 @@ function viewPath() {
   const path = pathById(route.params.pathId) || PATHS[0];
   const s = settings();
   app.innerHTML = `<div class="view">${header(path.name.toLowerCase())}
-    <div class="center" style="padding:8px 0 2px">
-      <div style="font-size:3rem">${path.ico}</div>
+    <section class="path-hero" style="--accent:${PATH_ACCENTS[path.id] || '#ff7a1a'}">
+      <div class="path-ico">${path.ico}</div>
       <h1>${path.name}</h1>
-      <p class="teal" style="font-weight:700">${esc(path.tagline)}</p>
-    </div>
+      <p class="tagline2">${esc(path.tagline)}</p>
+      <div class="wave" aria-hidden="true" style="height:38px;margin-top:18px">${waveBars()}</div>
+    </section>
     <p style="margin:14px 0">${esc(path.desc)}</p>
     <div class="row">
       <span class="chip">🎹 ${path.instruments.map(i => A.INSTRUMENTS.find(x=>x.id===i).name).join(' · ')}</span>
