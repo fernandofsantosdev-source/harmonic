@@ -1,5 +1,5 @@
 // HARMONIC — offline: cache do app shell (áudio é sintetizado, nada pra baixar)
-const CACHE = 'harmonic-v1';
+const CACHE = 'harmonic-v2';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/theory.js',
   'js/audio.js', 'js/store.js', 'js/paths.js', 'icon.svg', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
