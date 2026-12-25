@@ -349,6 +349,8 @@ const EXERCISES = [
   { type:'interval',     ico:'↕', title:'Intervalos', desc:'Distância entre duas notas, sem precisar do nome delas.' },
   { type:'bass',         ico:'𝄢', title:'Ouvido de baixo', desc:'Segue a fundamental: que grau o baixo tá marcando?' },
   { type:'cadence',      ico:'⛪', title:'Cadências', desc:'Perfeita, plagal, enganosa ou meia — como a frase termina?' },
+  { type:'secundarias', ico:'🌶️', title:'Dominantes secundárias e empréstimo', desc:'V/V, V/vi, ♭VII, iv emprestado: o acorde de fora do campo.' },
+  { type:'metrica', ico:'🧮', title:'Métrica e compasso', desc:'4/4, 3/4, 6/8 ou 2/4 só pelo acento.' },
   { type:'leitura', ico:'🎼', title:'Leitura cantada', desc:'Vê os graus e canta sem ouvir antes. Audiation: ouvir por dentro.' },
   { type:'inversoes', ico:'🔄', title:'Inversões', desc:'Estado fundamental, 1ª ou 2ª inversão — o baixo entrega.' },
   { type:'tensoes', ico:'✨', title:'Tensões e extensões', desc:'sus2, sus4, add9, 9, 7M(9), m9, 6 — a cor por cima da tríade.' },
@@ -627,6 +629,7 @@ const GENERATORS = {
   acordes: genChordQuality, escalas: genScale, menor: genMinorRecognition,
   inversoes: genInversion, tensoes: genTension, modulacao: genModulation,
   melodia: genMelodyOverHarmony, afinacao: genTuning, bpm: genBpm, eq: genEq,
+  metrica: genMeter, secundarias: genSecondary,
 };
 const EXERCISE_TITLES = Object.fromEntries(EXERCISES.map(e => [e.type, e.title]));
 EXERCISE_TITLES['degree-focus'] = 'Reconhecer o grau';
@@ -3214,4 +3217,74 @@ function viewSightSinging() {
       melody.length*620+700); };
   const obs = new MutationObserver(()=>{ if (route.name!=='leitura'){ cleanup(); obs.disconnect(); } });
   obs.observe(app,{childList:true});
+}
+
+// ---------- MÉTRICA + DOMINANTES SECUNDÁRIAS / EMPRÉSTIMO ----------
+function genMeter() {
+  const meters = [
+    { id:'4/4', name:'4/4', beats:4, sub:2, desc:'O compasso do pop, do louvor e do forró: quatro tempos, forte no 1.' },
+    { id:'3/4', name:'3/4 (valsa)', beats:3, sub:2, desc:'Um-dois-três, um-dois-três: valsa, hino antigo e modão.' },
+    { id:'6/8', name:'6/8', beats:2, sub:3, desc:'Dois balanços de três: adoração lenta e balada que embala.' },
+    { id:'2/4', name:'2/4', beats:2, sub:2, desc:'Marcha e baião acelerado: um-dois, um-dois, sem descanso.' },
+  ];
+  const m = T.rand(meters);
+  const bpmBeat = m.id === '6/8' ? 132 : 96; // subdivisão constante
+  const totalSubs = m.beats * m.sub * 2;
+  return {
+    prompt: 'Que compasso é esse?',
+    sub: 'Conta os tempos fortes: onde o ciclo recomeça? O acento entrega a métrica.',
+    play: () => { A.ensureCtx(); stopAudio();
+      const sub = 60 / bpmBeat;
+      for (let i = 0; i < totalSubs; i++) {
+        const strong = i % m.sub === 0;
+        const barStart = i % (m.beats * m.sub) === 0;
+        A.playNote(barStart ? 96 : strong ? 88 : 79,
+          { instrument:'piano', when: A.now() + 0.08 + i * sub, dur: 0.16,
+            gain: barStart ? 1.3 : strong ? 1.0 : 0.55 });
+        if (barStart) A.playNote(48, { instrument:'bass',
+          when: A.now() + 0.08 + i * sub, dur: 0.5, gain: 0.9 });
+      }
+      return sleep((totalSubs * sub + 0.6) * 1000); },
+    answers: meters.map(x => ({ value:x.id, label:x.name })),
+    correct: [m.id],
+    explain: () => `Era ${m.name}. ${m.desc}`,
+    record: {},
+  };
+}
+function genSecondary() {
+  const key = randomKey();
+  const cases = [
+    { id:'V/V', name:'V/V (dominante da dominante)',
+      chords: () => [T.chordFor(key,1), rawChord(key.tonic+2,[0,4,7,10]), T.chordFor(key,5), T.chordFor(key,1)],
+      desc:'O acorde maior com sétima um tom acima da tônica que empurra pro V — tempero de hino e sertanejo.' },
+    { id:'V/vi', name:'V/vi (dominante da relativa menor)',
+      chords: () => [T.chordFor(key,1), rawChord(key.tonic+4,[0,4,7,10]), T.chordFor(key,6), T.chordFor(key,4)],
+      desc:'Dominante emprestada pra cair no vi com força — a virada emotiva do refrão.' },
+    { id:'bVII', name:'♭VII (empréstimo modal)',
+      chords: () => [T.chordFor(key,1), rawChord(key.tonic+10,[0,4,7]), T.chordFor(key,4), T.chordFor(key,1)],
+      desc:'Acorde maior meio tom abaixo da oitava, vindo do mixolídio: som de rock e louvor moderno.' },
+    { id:'iv', name:'iv (subdominante menor emprestada)',
+      chords: () => [T.chordFor(key,1), T.chordFor(key,4), rawChord(key.tonic+5,[0,3,7]), T.chordFor(key,1)],
+      desc:'O IV que escurece virando iv antes de voltar pra casa — lágrima garantida em balada.' },
+    { id:'normal', name:'Nada emprestado (campo puro)',
+      chords: () => [T.chordFor(key,1), T.chordFor(key,4), T.chordFor(key,5), T.chordFor(key,1)],
+      desc:'Pegadinha: I–IV–V–I limpo, sem nenhum acorde de fora. Nem tudo tem tempero.' },
+  ];
+  const c = T.rand(cases);
+  const others = T.shuffle(cases.filter(x => x.id !== c.id)).slice(0, 3);
+  return {
+    prompt: 'Que acorde de fora entrou na progressão?',
+    sub: `Base em ${key.name}. Um dos acordes não pertence ao campo maior — ou é pegadinha.`,
+    play: () => { A.ensureCtx(); stopAudio();
+      currentSeq = A.playSequence(c.chords(),
+        { bpm: 72, beatsPerChord: 3, instrument:'piano', bass: true });
+      return currentSeq.promise; },
+    answers: T.shuffle([c, ...others]).map(o => ({ value:o.id, label:o.name })),
+    correct: [c.id],
+    explain: () => `Era ${c.name}. ${c.desc}`,
+    record: {},
+  };
+}
+function rawChord(root, iv) {
+  return { notes: iv.map(i => root + i), bass: root - 12 };
 }
