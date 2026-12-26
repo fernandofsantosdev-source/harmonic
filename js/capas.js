@@ -374,6 +374,119 @@ export function capaCursoSVG(curso) {
     `</svg>`;
 }
 
+
+// ---------- capas de vídeo (thumbnail 16:9 estilo YouTube) ----------
+// Tom em versão compacta desenhada aqui (capas não depende de videoaulas):
+// cabeça laranja com equalizador, fraque, gravata prata e batuta.
+const tomCapa = (x, y, escala = 1) => `<g transform="translate(${x} ${y}) scale(${escala})">` +
+  `<path d="M-52 118 h104 l12 92 h-128 z" fill="#141416"/>` +
+  `<path d="M-18 118 h36 l-18 52 z" fill="#f2f3f5"/>` +
+  `<path d="M48 132 L96 88" stroke="#141416" stroke-width="22" stroke-linecap="round"/>` +
+  `<line x1="96" y1="88" x2="138" y2="18" stroke="#d8dade" stroke-width="6" stroke-linecap="round"/>` +
+  `<circle cx="98" cy="86" r="13" fill="#f2f3f5"/>` +
+  `<circle cx="0" cy="34" r="74" fill="#ff7a1a"/>` +
+  `<ellipse cx="-30" cy="-4" rx="30" ry="14" fill="#ffa04d" opacity="0.8" transform="rotate(-24 -30 -4)"/>` +
+  `<ellipse cx="-26" cy="24" rx="8" ry="11" fill="#211004"/><ellipse cx="26" cy="24" rx="8" ry="11" fill="#211004"/>` +
+  `<circle cx="-23" cy="19" r="3" fill="#fff"/><circle cx="29" cy="19" r="3" fill="#fff"/>` +
+  `<path d="M-14 48 q14 10 28 0" fill="none" stroke="#211004" stroke-width="6" stroke-linecap="round"/>` +
+  [16, 28, 40, 48, 40, 28, 16].map((h, i) =>
+    `<rect x="${-45 + i * 15}" y="${96 - h}" width="9" height="${h}" rx="4.5" fill="#ffe9c9"/>`).join('') +
+  `<g fill="#c9ccd1"><path d="M0 126 L-34 112 v28 z"/><path d="M0 126 L34 112 v28 z"/>` +
+  `<rect x="-9" y="116" width="18" height="20" rx="5" fill="#8a8f98"/></g></g>`;
+
+const tecladoCapa = (p, x, y, larg, acesas = [0, 2, 4]) => {
+  const n = 10, tw = larg / n; let s = '';
+  for (let i = 0; i < n; i++)
+    s += `<rect x="${x + i * tw}" y="${y}" width="${tw - 3}" height="86" rx="5" fill="${acesas.includes(i) ? p.a : '#e8eaed'}"/>`;
+  [0, 1, 3, 4, 5, 7, 8].forEach(i =>
+    s += `<rect x="${x + (i + 1) * tw - tw * 0.28}" y="${y}" width="${tw * 0.56}" height="52" rx="4" fill="#141416"/>`);
+  return s;
+};
+const blocosGraus = (p, rotulos, x, y, tam = 74) => rotulos.map((r, i) => {
+  const cor = i % 2 ? p.b : p.a;
+  return bloco(x + i * (tam + 12), y, tam, tam, cor, r, corTextoAuto(cor), r.length > 2 ? 30 : 38);
+}).join('');
+
+// Gancho curto + motivo de cada videoaula. Título grande na capa, como
+// thumbnail: 2–3 linhas curtas, nunca o título inteiro da lista.
+const CAPAS_VIDEO = {
+  'o-que-e-grau': { linhas: ['O QUE É', 'GRAU?'], motivo: p => blocosGraus(p, ['I', 'ii', 'iii', 'IV'], 36, 196, 66) },
+  'tonica-x-dominante': { linhas: ['CASA ×', 'TENSÃO'], motivo: p => blocosGraus(p, ['I', 'V'], 60, 190, 92) },
+  'i-iv-v-assembleiano': { linhas: ['I – IV – V', 'RAIZ'], motivo: p => blocosGraus(p, ['I', 'IV', 'V'], 36, 196, 80) },
+  'cadencia-do-amem': { linhas: ['O AMÉM', 'IV → I'], motivo: p => blocosGraus(p, ['IV', 'I'], 60, 190, 92) },
+  'tirar-louvor-de-ouvido': { linhas: ['TIRAR LOUVOR', 'DE OUVIDO'], motivo: p => tecladoCapa(p, 36, 208, 300, [0, 3, 6]) },
+  'subida-de-meio-tom': { linhas: ['+ MEIO TOM', 'NO REFRÃO'], motivo: p => [0, 1, 2, 3].map(i =>
+    `<rect x="${40 + i * 76}" y="${268 - i * 34}" width="66" height="18" rx="5" fill="${i === 3 ? p.a : p.fg}" opacity="${i === 3 ? 1 : 0.45 + i * 0.18}"/>`).join('') },
+  'longa-fundamentos-graus': { linhas: ['A CASA E OS', '7 CÔMODOS'], motivo: p => blocosGraus(p, ['I', 'ii', 'iii', 'IV', 'V'], 30, 212, 58) },
+  'longa-i-iv-v-funcoes': { linhas: ['TENSÃO,', 'RESPIRO, CASA'], motivo: p => blocosGraus(p, ['I', 'IV', 'V'], 36, 196, 80) },
+  'longa-ouvido-assembleiano': { linhas: ['OUVIDO', 'ASSEMBLEIANO'], motivo: p => tecladoCapa(p, 36, 208, 300, [0, 3, 6, 8]) },
+  'longa-antecipacao-progressoes': { linhas: ['PREVÊ O', 'PRÓXIMO ACORDE'], motivo: p => blocosGraus(p, ['vi', 'IV', 'I', 'V'], 30, 204, 66) },
+  'longa-campo-menor': { linhas: ['CAMPO MENOR', 'CORAÇÃO APERTADO'], motivo: p =>
+    circulo(110, 244, 52, p.a) + `<path d="M58 244 a52 52 0 0 1 104 0 z" fill="${p.bg}"/>` +
+    blocosGraus(p, ['i', 'iv', 'V'], 196, 212, 62) },
+  'longa-cadencias-completas': { linhas: ['COMO A FRASE', 'PONTUA'], motivo: p => blocosGraus(p, ['V', 'I'], 60, 190, 92) +
+    TXT(310, 268, '.', 90, p.a) },
+  'longa-ritmo-metrica-groove': { linhas: ['RITMO E', 'GROOVE'], motivo: p => [0, 1, 2, 3].map(i =>
+    circulo(76 + i * 78, 248, i === 0 ? 34 : 24, i === 0 ? p.a : p.fg)).join('') },
+  'longa-melodia-ditado-intervalos': { linhas: ['NOTA POR', 'NOTA'], motivo: p =>
+    `<path d="M40 286 L116 224 L188 258 L262 196 L336 232" fill="none" stroke="${p.a}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>` +
+    [[40, 286], [116, 224], [188, 258], [262, 196], [336, 232]].map(([x, y]) => circulo(x, y, 13, p.fg)).join('') },
+  'longa-harmonia-avancada': { linhas: ['SAIR DO CAMPO', 'SEM SE PERDER'], motivo: p => blocosGraus(p, ['V/V', 'V', 'I'], 30, 204, 80) },
+  'longa-tirar-musica-de-ouvido': { linhas: ['TIRAR MÚSICA', 'DE OUVIDO'], motivo: p => tecladoCapa(p, 36, 208, 300, [1, 4, 7]) },
+};
+
+const pautaVideo = p => [0, 1, 2, 3, 4].map(i =>
+  `<line x1="0" y1="${44 + i * 30}" x2="640" y2="${44 + i * 30}" stroke="${p.suave}" stroke-width="2"/>`).join('');
+
+function thumbVideo({ id, kicker, linhas, motivo, esquema }) {
+  const p = esquema;
+  const tam = linhas.some(l => l.length > 13) ? 47 : 58;
+  const titulo = linhas.map((l, i) =>
+    TXT(36, 118 + i * (tam + 8), l, tam, p.fg, 900, 'start', 'letter-spacing="0.5"')).join('');
+  return `<svg viewBox="0 0 640 360" role="img" aria-hidden="true" focusable="false" ` +
+    `xmlns="http://www.w3.org/2000/svg" data-capa-video="${escSvg(id)}">` +
+    `<rect width="640" height="360" fill="${p.bg}"/>${pautaVideo(p)}` +
+    `<rect x="36" y="34" width="52" height="7" fill="${p.a}"/>` +
+    TXT(36, 66, kicker, 19, p.a, 850, 'start', 'letter-spacing="4"') +
+    titulo + motivo(p) + tomCapa(512, 96, 1.08) +
+    `</svg>`;
+}
+
+/** Thumbnail 16:9 da videoaula: gancho curto, motivo do tema e o Tom. */
+export function capaVideoSVG(aula) {
+  const id = aula?.id || '';
+  const def = CAPAS_VIDEO[id];
+  const linhas = def?.linhas || [String(aula?.titulo || 'Videoaula').toUpperCase().slice(0, 18)];
+  return thumbVideo({
+    id, kicker: aula?.capitulos ? 'AULA LONGA · TOM' : 'AULA CURTA · TOM', linhas,
+    motivo: def?.motivo || (p => tecladoCapa(p, 36, 208, 300)),
+    esquema: ESQUEMAS_CAPA[hashId(id) % 2 ? 3 : 0],
+  });
+}
+
+/** Thumbnail 16:9 do vídeo do Jornal: motivo do artigo + Tom apresentando. */
+export function capaVideoJornalSVG(artigo) {
+  const id = artigo?.id || '';
+  const p = ESQUEMAS_CAPA[hashId(id) % ESQUEMAS_CAPA.length];
+  const rotulo = (ROTULOS[id] || artigo?.titulo || 'Matéria do Jornal').toUpperCase();
+  const palavras = rotulo.split(' ');
+  const linhas = [];
+  let atual = '';
+  for (const w of palavras) {
+    if ((atual + ' ' + w).trim().length > 16 && atual) { linhas.push(atual); atual = w; }
+    else atual = (atual + ' ' + w).trim();
+    if (linhas.length === 2) break;
+  }
+  if (atual && linhas.length < 3) linhas.push(atual);
+  const motivoArtigo = MOTIVOS[id] ? MOTIVOS[id](p)
+    : eq(p, 200, 116, [40, 78, 118, 150, 118, 78, 40], p.a, p.b, 16, 34);
+  return thumbVideo({
+    id: 'jornal-' + id, kicker: 'JORNAL · VÍDEO DO TOM', linhas: linhas.slice(0, 3),
+    motivo: () => `<g transform="translate(-6 128) scale(0.86)">${motivoArtigo}</g>`,
+    esquema: p,
+  });
+}
+
 /** Faixa de equalizador nas cores da logo (divisor visual de seção). */
 export function faixaEqSVG(alturas = [18, 34, 52, 70, 52, 34, 18]) {
   const p = ESQUEMAS_CAPA[0];

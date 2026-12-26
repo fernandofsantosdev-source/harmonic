@@ -58,7 +58,7 @@ function toast(msg) {
 function stopAudio() {
   if (currentSeq) { currentSeq.cancel(); currentSeq = null; }
   A.stopAll();
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  VOZ.pararVoz();
 }
 const settings = () => ST.S().settings;
 const PATH_ACCENTS = { completo:'#ff7a00', gospel:'#ffb020', forro:'#e85d00',
@@ -393,7 +393,7 @@ function viewHome() {
 
     ${(() => { const art = JR.artigoDoDia(new Date().toISOString().slice(0,10));
       return `<button class="destaque-jornal" id="home-jornal">
-        <span class="capa">${CP.capaArtigoSVG(art)}</span>
+        <span class="capa capa-video">${CP.capaVideoJornalSVG(art)}<span class="play-selo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></span></span>
         <span class="corpo">
           <span class="selo">Jornal · artigo do dia</span>
           <h3>${esc(art.titulo)}</h3>
@@ -2133,7 +2133,7 @@ function stopImmersion(rerender = true) {
   immersion = null;
   A.stopAll();
   A.setPlaybackState('none'); A.setNowPlaying(null);
-  if (window.speechSynthesis) speechSynthesis.cancel();
+  VOZ.pararVoz();
   const overlay = document.getElementById('rest-overlay');
   if (overlay) overlay.remove();
   if (rerender && route.name === 'imersao') render();
@@ -2640,9 +2640,11 @@ function viewSettings() {
     aviso.textContent = 'Procurando a voz do aparelho…';
     const diag = await VOZ.diagnosticoVoz();
     const r = await VOZ.falarTom('Olá, eu sou o Tom, o maestro do Harmonic. Se tu está ouvindo isso, minha voz está funcionando. Vamos ouvir, entender e evoluir.');
+    const caminho = r.caminho === 'nativo' ? 'voz nativa do Android'
+      : r.caminho === 'web' ? 'voz da WebView' : 'sem voz';
     aviso.textContent = r.falou
-      ? `Voz funcionando: ${r.voz || 'voz padrão do aparelho'} (${diag.totalVozes} vozes no aparelho).`
-      : `A voz não saiu (${r.motivo}). ${diag.motivo} A legenda das aulas continua funcionando.`;
+      ? `Voz funcionando pelo caminho: ${caminho} — ${r.voz || 'voz padrão do aparelho'}.`
+      : `A voz não saiu (caminho: ${caminho}; ${r.motivo}). ${diag.motivo} A legenda das aulas continua funcionando.`;
   };
   const pacoteAtual = () => SN.montarPacote(Object.fromEntries(
     SN.CHAVES_PROGRESSO.map(k => [k, localStorage.getItem(k)])));
@@ -5371,7 +5373,7 @@ function capaCardArtigo(a, estado) {
   const lido = estado.lidos.includes(a.id), fav = estado.favoritos.includes(a.id);
   return `<button class="capa-card" data-artigo="${a.id}" style="--tema:${CP.COR_TEMA_JORNAL[a.tema] || '#ff7a00'}"
       aria-label="Ler artigo: ${esc(a.titulo)}${lido ? ' (já lido)' : ''}${fav ? ' (favorito)' : ''}">
-    <span class="capa">${CP.capaArtigoSVG(a)}</span>
+    <span class="capa capa-video">${CP.capaVideoJornalSVG(a)}<span class="play-selo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></span></span>
     <span class="corpo">
       <span class="rodape"><span class="selo selo-tema">${esc(temaLabel)}</span>
       ${fav ? '<span class="selo ambar">Favorito</span>' : ''}${lido ? '<span class="selo contorno">Lido</span>' : ''}</span>
@@ -5400,7 +5402,7 @@ function viewJornal() {
     </section>
     ${mostrarManchete ? `<button class="manchete" data-artigo="${doDia.id}"
         aria-label="Artigo do dia: ${esc(doDia.titulo)}">
-      <span class="capa">${CP.capaArtigoSVG(doDia)}</span>
+      <span class="capa capa-video">${CP.capaVideoJornalSVG(doDia)}<span class="play-selo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></span></span>
       <span class="corpo">
         <span class="selo">Manchete do dia</span>
         <h2>${esc(doDia.titulo)}</h2>
@@ -5549,7 +5551,7 @@ function viewArtigo() {
   function parar() {
     tocando = false; geracao++;
     stopAudio();
-    if (window.speechSynthesis) speechSynthesis.cancel();
+    VOZ.pararVoz();
     if ($('av-teclado')) {
       const inicio = Number($('av-teclado').dataset.inicio || 48);
       $('av-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: [] });
@@ -5609,7 +5611,7 @@ function viewArtigo() {
     mudo = !mudo;
     $('av-mudo').setAttribute('aria-pressed', String(mudo));
     $('av-mudo').setAttribute('aria-label', mudo ? 'Narração desligada — tocar pra ligar' : 'Narração ligada — tocar pra desligar');
-    if (mudo && window.speechSynthesis) speechSynthesis.cancel();
+    if (mudo) VOZ.pararVoz();
   };
   $('av-tela-cheia').onclick = async () => {
     const aviso = $('av-tela-aviso');
@@ -5662,19 +5664,24 @@ function cenasDaAula(aula) {
 function viewVideoaulas() {
   const vistas = new Set(lsGet('harmonic-videoaulas', []));
   const progresso = lsGet('harmonic-videoaula-progresso', {});
-  const item = (a, i) => {
+  const item = a => {
     const total = cenasDaAula(a).length;
     const salvo = progresso[a.id];
-    const estados = ['falando', 'apontando', 'ritmo', 'acerto'];
+    const assistida = vistas.has(a.id);
+    const pct = assistida ? 100 : salvo ? Math.min(100, Math.round(((salvo + 1) / total) * 100)) : 0;
+    const selo = assistida ? 'Assistida' : salvo ? 'Continuar · cena ' + (salvo + 1)
+      : a.capitulos ? a.capitulos.length + ' capítulos' : 'Aula curta';
     return `<button class="va-video-card" data-videoaula="${a.id}"
-        aria-label="Assistir videoaula: ${esc(a.titulo)}">
-      <span class="thumb" aria-hidden="true">${VA.mascoteSVG(estados[i % estados.length])}
-        <span class="play-selo"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></span>
-        <span class="dur">±${a.duracaoMin} min</span></span>
+        aria-label="Assistir videoaula: ${esc(a.titulo)}${salvo && !assistida ? ', continuar da cena ' + (salvo + 1) : ''}">
+      <span class="thumb" aria-hidden="true">${CP.capaVideoSVG(a)}
+        <span class="va-selo-capa">${selo}</span>
+        <span class="play-selo"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></span>
+        <span class="dur">±${a.duracaoMin} min</span>
+        ${pct ? `<span class="va-progresso-capa"><span style="width:${pct}%"></span></span>` : ''}
+      </span>
       <span class="corpo">
-        <span class="selo ${vistas.has(a.id) ? 'teal' : salvo ? 'ambar' : 'contorno'}">${vistas.has(a.id) ? 'Assistida' : salvo ? 'Continuar da cena ' + (salvo + 1) : a.capitulos ? a.capitulos.length + ' capítulos' : 'Aula curta'}</span>
-        <h3>${esc(a.titulo)}</h3><p>${esc(a.desc)}</p>
-        <p class="tiny" style="margin-top:8px">${total} cenas · Tom no teclado, graus e pauta na tela</p>
+        <h3>${esc(a.titulo)}</h3>
+        <span class="va-meta">Tom no teclado · ${total} cenas${a.capitulos ? ' · ' + a.capitulos.length + ' capítulos' : ''}</span>
       </span></button>`;
   };
   app.innerHTML = `<div class="view">${header('videoaulas')}
@@ -5683,15 +5690,13 @@ function viewVideoaulas() {
       <div>
         <p class="kicker teal">Videoaulas com o Tom</p>
         <h1 style="font-size:clamp(1.7rem,5vw,2.4rem)">Aula em vídeo, com teclado na tela</h1>
-        <p style="margin-top:8px">O Tom apresenta, toca no teclado com as teclas acendendo,
-        mostra os graus e a pauta sincronizados com a fala, faz pausa pra tu responder
-        e pergunta no fim. Narração em português quando o aparelho tiver voz; legenda sempre.</p>
+        <p style="margin-top:8px">Ele explica, toca no teclado com as teclas acendendo e pergunta no fim. Legenda sempre.</p>
       </div>
     </div>
     <h2>Aulas longas</h2>
-    <div class="grid">${[...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B, ...VALC.VIDEOAULAS_LONGAS_C].map(item).join('')}</div>
+    <div class="va-grade">${[...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B, ...VALC.VIDEOAULAS_LONGAS_C].map(item).join('')}</div>
     <h2 class="sec-teal">Aulas curtas</h2>
-    <div class="grid">${VA.VIDEOAULAS.map(item).join('')}</div>
+    <div class="va-grade">${VA.VIDEOAULAS.map(item).join('')}</div>
   </div>`;
   bindHeader();
   app.querySelectorAll('[data-videoaula]').forEach(b => b.onclick = () =>
@@ -5831,7 +5836,7 @@ function viewVideoaula() {
   function parar() {
     tocando = false; geracao++;
     stopAudio();
-    if (window.speechSynthesis) speechSynthesis.cancel();
+    VOZ.pararVoz();
     atualizarControles();
   }
   function mostrarCena() {
@@ -5937,7 +5942,7 @@ function viewVideoaula() {
     mudo = !mudo;
     $('va-mudo').setAttribute('aria-pressed', String(mudo));
     $('va-mudo').setAttribute('aria-label', mudo ? 'Narração desligada — tocar pra ligar' : 'Narração ligada — tocar pra desligar');
-    if (mudo && window.speechSynthesis) speechSynthesis.cancel();
+    if (mudo) VOZ.pararVoz();
   };
   $('va-tela-cheia').onclick = async () => {
     const palco = $('va-palco'), aviso = $('va-tela-aviso');

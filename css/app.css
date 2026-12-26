@@ -1179,3 +1179,54 @@ details.ver-tudo>summary{min-height:52px;letter-spacing:.16em;font-size:.85rem;c
   .destaque-jornal:hover,.va-video-card:hover,.capa-card:hover .capa,
   .va-play-grande:hover{transform:none}
 }
+
+/* ---------- CAPAS DE VÍDEO: thumbnail 16:9, lista sem vazio ---------- */
+.va-grade{display:grid;gap:18px;grid-template-columns:1fr}
+@media (min-width:760px){.va-grade{grid-template-columns:1fr 1fr}}
+.va-video-card{display:block;width:100%;text-align:left;cursor:pointer;font:inherit;
+  color:var(--text);background:transparent;border:0;border-radius:0;padding:0;overflow:visible}
+.va-video-card:hover{transform:none;border-color:transparent}
+.va-video-card .thumb{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;
+  border:1px solid #232426;border-radius:14px;background:#0b0b0c;
+  transition:border-color .15s,transform .15s}
+.va-video-card:hover .thumb{border-color:var(--laranja);transform:translateY(-2px)}
+.va-video-card .thumb>svg{display:block;width:100%;height:100%}
+.va-video-card .thumb .play-selo{position:absolute;left:12px;bottom:12px;width:44px;height:44px;
+  border-radius:50%;background:var(--laranja);color:#211004;display:grid;place-items:center;
+  box-shadow:0 4px 16px rgba(0,0,0,.55)}
+.va-video-card .thumb .dur{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.88);
+  color:#fff;font-size:.78rem;font-weight:800;letter-spacing:.04em;padding:4px 8px;border-radius:6px}
+.va-selo-capa{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.88);color:var(--creme);
+  font-size:.68rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase;
+  padding:6px 10px;border-radius:6px}
+.va-progresso-capa{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.22)}
+.va-progresso-capa>span{display:block;height:100%;background:var(--laranja)}
+.va-video-card .corpo{display:block;padding:12px 2px 0}
+.va-video-card h3{font-size:1.08rem;line-height:1.32;margin:0 0 5px;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.va-meta{display:block;color:var(--faint);font-size:.84rem;font-weight:650;letter-spacing:.02em}
+/* capa de vídeo do Jornal (lista, manchete e home) */
+.capa.capa-video{position:relative;aspect-ratio:16/9}
+.capa.capa-video>svg{display:block;width:100%;height:100%}
+.capa.capa-video .play-selo{position:absolute;left:12px;bottom:12px;width:42px;height:42px;
+  border-radius:50%;background:var(--laranja);color:#211004;display:grid;place-items:center;
+  box-shadow:0 4px 16px rgba(0,0,0,.55)}
+/* vizinhas: título/resumo cortados, nada estourando em tela estreita */
+.curso-card h3,.capa-card h3{display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.curso-card .corpo p:first-of-type,.capa-card .resumo{display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.manchete .resumo,.destaque-jornal .corpo p{display:-webkit-box;-webkit-line-clamp:3;
+  -webkit-box-orient:vertical;overflow:hidden}
+.manchete .capa,.destaque-jornal .capa{aspect-ratio:16/9;height:auto}
+.menu-item>div{flex:1;min-width:0}
+.menu-item h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:380px){
+  .va-grade{gap:16px}
+  .va-video-card h3{font-size:1.02rem}
+  .va-video-card .thumb .play-selo{width:40px;height:40px;left:10px;bottom:10px}
+  .capa.capa-video .play-selo{width:38px;height:38px;left:10px;bottom:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  .va-video-card:hover .thumb{transform:none}
+}

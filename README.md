@@ -233,5 +233,32 @@ Feito por Fernando Fernandes Santos.
   cursos-escola (`CU2`)→jornal (`JR`)→capas (`CP`)→videoaulas (`VA`)→
   videoaulas-longas-a (`VALA`)→videoaulas-longas-b (`VALB`)→
   videoaulas-longas-c (`VALC`)→cena-videoaula (`CV`)→
-  sincronizacao (`SN`)→app. Service worker v17 com os módulos novos,
+  sincronizacao (`SN`)→voz (`VOZ`)→app. Service worker v17 com os módulos novos,
   as logos e as 18 amostras offline.
+
+
+## Voz do Tom — ponte nativa Android (`window.HarmonicTTS`)
+
+A `speechSynthesis` da WebView não sai som em alguns aparelhos. Por isso
+o app Android deve expor uma ponte `TextToSpeech` nativo, que o JS
+(`js/voz.js`, namespace `VOZ`) usa com **prioridade** sobre a WebView.
+Sem ponte pronta, cai pra `speechSynthesis`; sem nenhum dos dois, a
+legenda segura as aulas. Interface exata esperada:
+
+```java
+// addJavascriptInterface(new HarmonicTTS(), "HarmonicTTS")
+@JavascriptInterface public boolean isReady()  // TTS inicializado, pt-BR ok
+@JavascriptInterface public boolean speak(String texto, String id)
+    // fala UMA frase; retorna false se recusar. Ao terminar, chamar no JS:
+    //   window.__harmonicTtsDone(id)
+    // Em erro:
+    //   window.__harmonicTtsError(id, "mensagem")
+@JavascriptInterface public void stop()        // para a fala e limpa a fila
+@JavascriptInterface public String vozes()     // JSON: '["nome (pt-BR)", ...]'
+```
+
+Contrato do lado JS: quebra o texto em frases ≤180 caracteres e chama
+`speak(frase, id)` uma por vez, esperando `__harmonicTtsDone(id)` (com
+watchdog por tempo estimado — callback perdido não trava a cena).
+Cancelamento chama `stop()`. O botão **Ajustes → Testar voz do Tom**
+reporta o caminho ativo: `nativo`, `web` ou `sem-voz`.

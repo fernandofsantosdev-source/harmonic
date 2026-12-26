@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quebrarFrases, escolherVoz, falarTom, diagnosticoVoz } from '../js/voz.js';
+import { quebrarFrases, escolherVoz, falarTom, diagnosticoVoz, ponteNativa, pararVoz } from '../js/voz.js';
 
 class Utt { constructor(t) { this.text = t; } }
 const vozPt = { name: 'Google português', lang: 'pt-BR' };
@@ -64,4 +64,73 @@ test('não cancela colado quando nada está falando', async () => {
   const s = synthFake();
   await falarTom('Sem cancel.', { synth: s, Utterance: Utt });
   assert.equal(s.cancelou, 0);
+});
+
+function ponteFake({ pronta = true, comportamento = 'ok' } = {}) {
+  const janela = {};
+  const ponte = { faladas: [], parou: 0,
+    isReady: () => pronta,
+    vozes: () => JSON.stringify(['Voz nativa pt-BR (Android)']),
+    stop() { ponte.parou++; },
+    speak(texto, id) {
+      ponte.faladas.push([texto, id]);
+      if (comportamento === 'ok') setTimeout(() => janela.__harmonicTtsDone(id), 1);
+      if (comportamento === 'erro') setTimeout(() => janela.__harmonicTtsError(id, 'tts-quebrado'), 1);
+      if (comportamento === 'recusa') return false;
+      return true;
+    } };
+  return { ponte, janela };
+}
+test('ponte nativa tem prioridade sobre speechSynthesis', async () => {
+  const { ponte, janela } = ponteFake();
+  const s = synthFake();
+  const r = await falarTom('Olá, eu sou o Tom. Vamos evoluir.', { ponte, janela, synth: s, Utterance: Utt });
+  assert.equal(r.falou, true);
+  assert.equal(r.caminho, 'nativo');
+  assert.equal(ponte.faladas.length, 2, 'uma chamada por frase, com id');
+  assert.ok(ponte.faladas.every(([, id]) => typeof id === 'string' && id.length));
+  assert.equal(s.faladas.length, 0, 'WebView nem foi chamada');
+});
+test('ponte não pronta ou ausente cai pra WebView', async () => {
+  const { ponte, janela } = ponteFake({ pronta: false });
+  assert.equal(ponteNativa({ ponte }), null);
+  const s = synthFake();
+  const r = await falarTom('Oi.', { ponte, janela, synth: s, Utterance: Utt });
+  assert.equal(r.caminho, 'web');
+  assert.equal(s.faladas.length, 1);
+});
+test('erro na ponte nativa cai pra WebView; sem WebView reporta nativo', async () => {
+  const { ponte, janela } = ponteFake({ comportamento: 'erro' });
+  const s = synthFake();
+  const r = await falarTom('Oi.', { ponte, janela, synth: s, Utterance: Utt });
+  assert.equal(r.falou, true); assert.equal(r.caminho, 'web');
+  const r2 = await falarTom('Oi.', { ponte, janela, synth: null, Utterance: null });
+  assert.equal(r2.falou, false); assert.equal(r2.caminho, 'nativo');
+  assert.match(r2.motivo, /tts-quebrado/);
+});
+test('callback perdido na ponte: watchdog resolve sem travar', async () => {
+  const { ponte, janela } = ponteFake({ comportamento: 'mudo' });
+  const ini = Date.now();
+  const r = await falarTom('Oi.', { ponte, janela, synth: null, Utterance: null });
+  assert.equal(r.falou, true); assert.equal(r.caminho, 'nativo');
+  assert.ok(Date.now() - ini < 8000);
+});
+test('cancelamento para a ponte e pararVoz limpa os dois caminhos', async () => {
+  const { ponte, janela } = ponteFake({ comportamento: 'mudo' });
+  const r = await falarTom('Frase longa do Tom aqui.', { ponte, janela, synth: null, Utterance: null,
+    cancelado: () => true });
+  assert.equal(r.motivo, 'cancelado');
+  const s = synthFake();
+  pararVoz({ ponte, synth: s });
+  assert.ok(ponte.parou >= 1); assert.equal(s.cancelou, 1);
+});
+test('diagnóstico reporta o caminho ativo', async () => {
+  const { ponte } = ponteFake();
+  const d = await diagnosticoVoz({ ponte });
+  assert.equal(d.caminho, 'nativo'); assert.equal(d.ok, true);
+  assert.match(d.vozEscolhida, /nativa/);
+  const d2 = await diagnosticoVoz({ ponte: null, synth: synthFake() });
+  assert.equal(d2.caminho, 'web');
+  const d3 = await diagnosticoVoz({ ponte: null, synth: null });
+  assert.equal(d3.caminho, 'sem-voz');
 });

@@ -2,7 +2,7 @@
 // Navegação: network-first (HTML fresco quando há rede, cache quando não há).
 // Assets: stale-while-revalidate (serve do cache na hora, revalida atrás).
 // Ao mudar qualquer asset, sobe a versão do CACHE: o activate apaga os antigos.
-const CACHE = 'harmonic-v19';
+const CACHE = 'harmonic-v20';
 // Núcleo: precache atômico — se um destes faltar, a instalação falha de propósito.
 const ASSETS = ['./', 'index.html', 'css/app.css',
   'js/app.js', 'js/theory.js', 'js/audio.js', 'js/store.js', 'js/paths.js',

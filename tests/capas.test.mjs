@@ -5,7 +5,11 @@ import assert from 'node:assert/strict';
 import { ARTIGOS } from '../js/jornal.js';
 import { CURSOS } from '../js/cursos.js';
 import { CURSOS_ESCOLA } from '../js/cursos-escola.js';
-import { capaArtigoSVG, capaCursoSVG, faixaEqSVG, COR_TEMA_JORNAL } from '../js/capas.js';
+import { capaArtigoSVG, capaCursoSVG, capaVideoSVG, capaVideoJornalSVG, faixaEqSVG, COR_TEMA_JORNAL } from '../js/capas.js';
+import { VIDEOAULAS } from '../js/videoaulas.js';
+import { VIDEOAULAS_LONGAS_A } from '../js/videoaulas-longas-a.js';
+import { VIDEOAULAS_LONGAS_B } from '../js/videoaulas-longas-b.js';
+import { VIDEOAULAS_LONGAS_C } from '../js/videoaulas-longas-c.js';
 import { faixaTeclado, tecladoSVG, pautaCenaSVG, rotulosDoExemplo, nomeNotaCena } from '../js/cena-videoaula.js';
 
 test('cada artigo tem capa SVG própria, distinta das outras', () => {
@@ -109,4 +113,29 @@ test('todo artigo tem vídeo do Tom: abertura, explicação, demonstração e fe
     }
   }
   assert.deepEqual(roteiroArtigo(null), []);
+});
+
+test('toda videoaula tem thumbnail 16:9 própria com Tom e gancho', () => {
+  const todas = [...VIDEOAULAS, ...VIDEOAULAS_LONGAS_A, ...VIDEOAULAS_LONGAS_B, ...VIDEOAULAS_LONGAS_C];
+  assert.equal(todas.length, 16);
+  const capas = todas.map(a => capaVideoSVG(a));
+  for (const [i, svg] of capas.entries()) {
+    assert.ok(svg.includes('viewBox="0 0 640 360"'), `${todas[i].id}: 16:9`);
+    assert.ok(svg.includes(`data-capa-video="${todas[i].id}"`), todas[i].id);
+    assert.ok(svg.includes('#ff7a1a'), `${todas[i].id}: Tom laranja presente`);
+    assert.ok(!/gradient/i.test(svg), `${todas[i].id}: sem gradiente`);
+  }
+  assert.equal(new Set(capas).size, todas.length, 'nenhuma thumbnail repetida');
+  assert.ok(capaVideoSVG(todas.find(a => a.id === 'longa-fundamentos-graus')).includes('7 CÔMODOS'));
+  assert.ok(capaVideoSVG(null).startsWith('<svg'));
+});
+
+test('vídeo do Jornal tem thumbnail 16:9 própria por artigo', () => {
+  const capas = ARTIGOS.map(a => capaVideoJornalSVG(a));
+  for (const [i, svg] of capas.entries()) {
+    assert.ok(svg.includes('viewBox="0 0 640 360"'), ARTIGOS[i].id);
+    assert.ok(svg.includes(`data-capa-video="jornal-${ARTIGOS[i].id}"`), ARTIGOS[i].id);
+    assert.ok(svg.includes('JORNAL · VÍDEO DO TOM'), ARTIGOS[i].id);
+  }
+  assert.equal(new Set(capas).size, ARTIGOS.length, 'thumbnails do jornal distintas');
 });
