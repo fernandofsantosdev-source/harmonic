@@ -820,3 +820,21 @@ details.ver-tudo>summary:focus-visible{outline:2px solid var(--prata);outline-of
 .grupo-objetivo{margin-top:28px}
 @media (max-width:380px){ .atalhos{gap:10px} .atalho{padding:15px} }
 @media (prefers-reduced-motion:reduce){ .atalho:hover{transform:none} }
+
+/* ---------- POLIMENTO NOTURNO: prata/laranja/preto da logo ---------- */
+:root{--prata:#d8dade;--prata2:#9aa0a6;--laranja:#ff7a1a;--ambar:#ffb020;--creme:#f2efe9}
+body{background:radial-gradient(120% 60% at 50% -10%,#1d1d1f 0%,#101011 55%) fixed,#101011}
+h1{letter-spacing:.01em}
+h2{letter-spacing:.14em;text-transform:uppercase;font-size:.92rem;color:var(--prata)}
+h2::after{content:"";display:block;width:34px;height:3px;background:var(--laranja);border-radius:2px;margin-top:8px}
+.card,.atalho,.busca-item,.va-video-card{box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.btn.primary{box-shadow:0 6px 18px rgba(255,122,26,.28)}
+.btn.primary:active{box-shadow:none}
+.chip.on{box-shadow:inset 0 0 0 1px var(--laranja)}
+#tabbar{backdrop-filter:blur(14px);background:rgba(13,13,14,.92);border-top:1px solid #2c2c2e}
+.hero,.plano-dia{border-radius:18px}
+.jornal-artigo h1{letter-spacing:-.01em}
+.jornal-artigo .jornal-lead{border-left:3px solid var(--laranja);padding-left:14px}
+.va-palco,.av-palco{box-shadow:0 18px 44px rgba(0,0,0,.55)}
+:focus-visible{outline:2px solid var(--laranja);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}

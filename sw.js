@@ -2,7 +2,7 @@
 // Navegação: network-first (HTML fresco quando há rede, cache quando não há).
 // Assets: stale-while-revalidate (serve do cache na hora, revalida atrás).
 // Ao mudar qualquer asset, sobe a versão do CACHE: o activate apaga os antigos.
-const CACHE = 'harmonic-v17';
+const CACHE = 'harmonic-v18';
 // Núcleo: precache atômico — se um destes faltar, a instalação falha de propósito.
 const ASSETS = ['./', 'index.html', 'css/app.css',
   'js/app.js', 'js/theory.js', 'js/audio.js', 'js/store.js', 'js/paths.js',
@@ -13,7 +13,7 @@ const ASSETS = ['./', 'index.html', 'css/app.css',
 const ASSETS_EXTRAS = ['js/professor.js', 'js/ensaio.js', 'js/musica-real.js',
   'js/ouvido-mic.js', 'js/escola.js', 'js/cursos-escola.js', 'js/jornal.js', 'js/videoaulas.js',
   'js/videoaulas-longas-a.js', 'js/videoaulas-longas-b.js', 'js/videoaulas-longas-c.js',
-  'js/capas.js', 'js/cena-videoaula.js', 'js/sincronizacao.js',
+  'js/capas.js', 'js/cena-videoaula.js', 'js/sincronizacao.js', 'js/voz.js',
   'logo-oficial.png', 'logo-oficial-icone.png',
   // Amostras de piano/violão (síntese física, ~348 KB no total): offline pros
   // timbres "piano real"/"violão real". Tolerante: se faltar, cai no sintetizado.

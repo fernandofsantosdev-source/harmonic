@@ -20,6 +20,7 @@ import * as VALB from './videoaulas-longas-b.js';
 import * as VALC from './videoaulas-longas-c.js'; // longas C (namespace VALC, depois de VALB)
 import * as CV from './cena-videoaula.js'; // cena da videoaula (namespace CV, depois de VALB no bundle)
 import * as SN from './sincronizacao.js'; // exportar/importar progresso (namespace SN, depois de CV)
+import * as VOZ from './voz.js'; // voz do Tom robusta (namespace VOZ, depois de SN no bundle)
 
 // Todos os cursos didáticos: ouvido (cursos.js) + escola (cursos-escola.js)
 const TODOS_CURSOS = () => [...CU.CURSOS, ...CU2.CURSOS_ESCOLA];
@@ -69,10 +70,8 @@ const waveBars = () => Array.from({length: 36}, (_, i) => {
 const curKey = () => T.keyById(settings().keyId);
 const randomKey = () => T.rand(T.KEYS);
 function speak(text) {
-  if (!settings().narration || !window.speechSynthesis) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'pt-BR'; u.rate = 0.95;
-  speechSynthesis.speak(u);
+  if (!settings().narration) return;
+  VOZ.falarTom(text, { rate: 0.95 });
 }
 const fmtMin = sec => sec < 60 ? `${Math.round(sec)}s` : `${Math.floor(sec/60)}min${sec%60?` ${Math.round(sec%60)}s`:''}`;
 
@@ -2477,6 +2476,8 @@ function viewSettings() {
       <select id="set-goal">${[5,10,15,20,30,45,60].map(m =>
         `<option value="${m}" ${m===s.goalMin?'selected':''}>${m} minutos</option>`).join('')}</select>
       <button class="btn ghost block" id="set-test" style="margin-top:18px">▶ Ouvir I–IV–V–I com esses ajustes</button>
+      <button class="btn primary block" id="set-voz" style="margin-top:10px">Testar voz do Tom</button>
+      <p class="tiny" id="set-voz-aviso" style="margin-top:8px" role="status"></p>
     </div>
     <div class="card" style="margin-top:16px">
       <h3>Teus dados e sincronização</h3>
@@ -2522,6 +2523,15 @@ function viewSettings() {
   $('set-narr').onchange = e => ST.setSetting('narration', e.target.checked);
   $('set-goal').onchange = e => ST.setSetting('goalMin', Number(e.target.value));
   $('set-test').onclick = () => seqPlayer([1,4,5,1], curKey(), {})();
+  $('set-voz').onclick = async () => {
+    const aviso = $('set-voz-aviso');
+    aviso.textContent = 'Procurando a voz do aparelho…';
+    const diag = await VOZ.diagnosticoVoz();
+    const r = await VOZ.falarTom('Olá, eu sou o Tom, o maestro do Harmonic. Se tu está ouvindo isso, minha voz está funcionando. Vamos ouvir, entender e evoluir.');
+    aviso.textContent = r.falou
+      ? `Voz funcionando: ${r.voz || 'voz padrão do aparelho'} (${diag.totalVozes} vozes no aparelho).`
+      : `A voz não saiu (${r.motivo}). ${diag.motivo} A legenda das aulas continua funcionando.`;
+  };
   const pacoteAtual = () => SN.montarPacote(Object.fromEntries(
     SN.CHAVES_PROGRESSO.map(k => [k, localStorage.getItem(k)])));
   $('set-codigo').value = SN.pacoteParaCodigo(pacoteAtual());
@@ -5410,16 +5420,12 @@ function viewArtigo() {
     montarQuadro(c);
     atualizarControles();
   }
-  function falar(texto, minha) {
-    if (mudo || !window.speechSynthesis) return sleep(Math.min(2600, Math.max(900, texto.length * 32)));
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(texto);
-    u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1.05;
-    const voz = vozDoTom(); if (voz) u.voice = voz;
-    const promessa = new Promise(r => { u.onend = r; u.onerror = r;
-      setTimeout(r, Math.max(3500, texto.length * 92)); });
-    speechSynthesis.speak(u);
-    return promessa;
+  async function falar(texto, minha) {
+    if (mudo) return sleep(Math.min(2600, Math.max(900, texto.length * 32)));
+    const r = await VOZ.falarTom(texto, { cancelado: () => minha !== geracao || !tocando });
+    if (!r.falou && minha === geracao && tocando)
+      await sleep(Math.min(3200, Math.max(1100, texto.length * 40))); // sem voz: tempo de leitura da legenda
+    return r;
   }
   async function tocarCena() {
     const minha = ++geracao;
@@ -5504,13 +5510,6 @@ function cenasDaAula(aula) {
   if (aula.cenas) return aula.cenas.map(c => ({ ...c, capitulo: null }));
   return (aula.capitulos || []).flatMap((cap, ci) =>
     cap.cenas.map(c => ({ ...c, capitulo: cap.titulo, capituloIdx: ci })));
-}
-function vozDoTom() {
-  if (!window.speechSynthesis || !speechSynthesis.getVoices) return null;
-  const vozes = speechSynthesis.getVoices() || [];
-  const pt = vozes.filter(v => /^pt[-_]/i.test(v.lang || ''));
-  return pt.find(v => /pt[-_]BR/i.test(v.lang) && /google|natural|online/i.test(v.name))
-    || pt.find(v => /pt[-_]BR/i.test(v.lang)) || pt[0] || null;
 }
 function viewVideoaulas() {
   const vistas = new Set(lsGet('harmonic-videoaulas', []));
@@ -5707,14 +5706,10 @@ function viewVideoaula() {
     mostrarCena();
     $('va-mascote').innerHTML = VA.mascoteSVG(c.pausa ? 'apontando' : 'falando');
     let falaPromise = null;
-    if (!mudo && window.speechSynthesis) {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(c.fala);
-      u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1.05;
-      const voz = vozDoTom(); if (voz) u.voice = voz;
-      falaPromise = new Promise(r => { u.onend = r; u.onerror = r;
-        setTimeout(r, Math.max(4000, c.fala.length * 95)); });
-      speechSynthesis.speak(u);
+    if (!mudo) {
+      falaPromise = VOZ.falarTom(c.fala, { cancelado: () => minha !== geracao || !tocando })
+        .then(r => { if (!r.falou && minha === geracao && tocando && !c.som)
+          return sleep(Math.max(2800, c.fala.length * 55)); });
     }
     if (c.som) {
       await playExemploAula(c.som, { onChord: (i, acorde) => {
