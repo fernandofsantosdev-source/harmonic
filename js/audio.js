@@ -13,16 +13,21 @@ const INSTRUMENT_TRIM = {
 };
 
 export function ensureCtx() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
-  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx) { if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {}); return ctx; }
+  // latencyHint 'playback': buffer maior = menos underrun (o "piscando/
+  // falhando") em WebView modesto; latência extra é irrelevante p/ treino.
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' }); }
+  catch (_) { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
   comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -14; comp.ratio.value = 2.5; comp.knee.value = 18;
+  // compressor gentil e lento: sem pumping a cada ataque de acorde
+  comp.threshold.value = -16; comp.ratio.value = 2; comp.knee.value = 24;
+  comp.attack.value = 0.012; comp.release.value = 0.35;
   master = ctx.createGain(); master.gain.value = volume;
   // reverb gerado (impulso sintético) — sala pequena de igreja/estúdio
   const verb = ctx.createConvolver();
-  const len = Math.floor(ctx.sampleRate * 1.8);
-  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
+  const len = Math.floor(ctx.sampleRate * 1.15);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate); // mono: metade do custo
+  for (let ch = 0; ch < 1; ch++) {
     const d = buf.getChannelData(ch);
     let lp = 0;
     for (let i = 0; i < len; i++) {
@@ -57,19 +62,40 @@ export function restoreMaster() { if (master) master.gain.setTargetAtTime(volume
 
 // Registra uma voz (gain de saída + fontes + gains de modulação, ex. Leslie)
 // p/ o stopAll conseguir fazer fade em vez de cortar seco.
+const MAX_VOICES = 30; // teto duro: acorde 'band' + cauda não estoura a CPU
 function registerVoice(out, sources, modGains = []) {
+  if (activeVoices.size >= MAX_VOICES) {
+    // rouba a voz mais antiga com fade curto em vez de empilhar nós
+    const oldest = [...activeVoices].find(v => !v.fading);
+    if (oldest && ctx) {
+      oldest.fading = true;
+      activeVoices.delete(oldest); // sai do teto já; o fade é só sonoro
+      try {
+        oldest.out.gain.cancelScheduledValues(ctx.currentTime);
+        oldest.out.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.02);
+      } catch (_) {}
+      for (const src of oldest.sources) { try { src.stop(ctx.currentTime + 0.09); } catch (_) {} }
+    }
+  }
   const voice = { out, sources, modGains, fading: false, remaining: sources.length };
   for (const s of sources) {
-    s.onended = () => { if (--voice.remaining <= 0) activeVoices.delete(voice); };
+    s.onended = () => {
+      if (--voice.remaining <= 0) {
+        activeVoices.delete(voice);
+        try { out.disconnect(); } catch (_) {} // libera a cadeia p/ GC
+      }
+    };
   }
   activeVoices.add(voice);
   return voice;
 }
+export const __test = { activeVoiceCount: () => activeVoices.size, MAX_VOICES };
 
 /** Para tudo com fade-out rápido (padrão 80ms) — sem clique de corte seco. */
 export function stopAll(fadeSeconds = 0.08) {
-  if (seqTimer) { clearTimeout(seqTimer); seqTimer = null; }
+  if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
   seqToken++;
+  if (seqResolve) { const r = seqResolve; seqResolve = null; r(false); }
   if (!ctx) { activeVoices.clear(); return; }
   const fade = Math.min(0.2, Math.max(0.03, fadeSeconds));
   const t = ctx.currentTime;
@@ -114,23 +140,23 @@ function note(midi, when, dur, instrument, gainScale = 1, cents = 0) {
   };
   switch (instrument) {
     case 'piano': {
-      mk('triangle', f, 0.9); mk('sine', f * 2, 0.35); mk('sine', f * 3, 0.12); mk('sine', f * 4, 0.05);
+      mk('triangle', f, 0.9); mk('sine', f * 2, 0.35); mk('sine', f * 3, 0.12);
       env(0.32, 0.012, 0.05, 0.25); break;
     }
     case 'pad': {
       const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 1400; flt.Q.value = 0.4;
       flt.connect(out);
-      for (const det of [-6, 0, 6]) {
+      for (const det of [-6, 6]) {
         const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
-        const og = ctx.createGain(); og.gain.value = 0.16;
+        const og = ctx.createGain(); og.gain.value = 0.22;
         o.connect(og); og.connect(flt); oscs.push(o);
       }
-      env(0.30, Math.min(0.9, dur * 0.35), 0.26, Math.min(0.9, dur * 0.35)); break;
+      env(0.30, Math.min(0.35, dur * 0.2), 0.26, Math.min(0.9, dur * 0.35)); break;
     }
     case 'organ': {
       // drawbars Hammond: subgrave 16', fundamental, oitava, quinta, superagudos
       mk('sine', f / 2, 0.38); mk('sine', f, 0.8); mk('sine', f * 2, 0.45);
-      mk('sine', f * 3, 0.22); mk('sine', f * 4, 0.14); mk('sine', f * 6, 0.06); mk('sine', f * 8, 0.03);
+      mk('sine', f * 3, 0.22); mk('sine', f * 4, 0.12);
       // Leslie: tremolo suave de amplitude
       const leslie = ctx.createOscillator(); leslie.frequency.value = 5.8;
       const leslieG = ctx.createGain(); leslieG.gain.value = 0.045;
@@ -152,7 +178,7 @@ function note(midi, when, dur, instrument, gainScale = 1, cents = 0) {
         o.connect(og); og.connect(flt); oscs.push(o);
       }
       lfo.start(when); lfo.stop(when + dur + 0.1);
-      env(0.30, Math.min(0.45, dur * 0.3), 0.26, 0.3); break;
+      env(0.30, Math.min(0.22, dur * 0.15), 0.26, 0.3); break;
     }
     case 'guitar': {
       const flt = ctx.createBiquadFilter(); flt.type = 'lowpass';
@@ -196,7 +222,7 @@ export const INSTRUMENTS = [
  */
 export function playChord(chord, opts = {}) {
   ensureCtx();
-  const when = opts.when ?? ctx.currentTime + 0.03;
+  const when = Math.max(opts.when ?? 0, ctx.currentTime + 0.03);
   const dur = opts.dur ?? 2.2;
   const instrument = opts.instrument || 'piano';
   const withBass = opts.bass !== false;
@@ -219,12 +245,12 @@ export function playChord(chord, opts = {}) {
 
 export function playNote(midi, opts = {}) {
   ensureCtx();
-  const when = opts.when ?? ctx.currentTime + 0.03;
+  const when = Math.max(opts.when ?? 0, ctx.currentTime + 0.03);
   note(midi, when, opts.dur ?? 1.6, opts.instrument || 'piano', opts.gain ?? 1.1, opts.cents || 0);
   return when + (opts.dur ?? 1.6);
 }
 
-let seqTimer = null, seqToken = 0;
+let seqTimer = null, seqToken = 0, seqResolve = null;
 
 /**
  * Toca uma sequência de acordes. opts: { bpm, beatsPerChord, instrument, bass,
@@ -239,6 +265,8 @@ let seqTimer = null, seqToken = 0;
  */
 export function playSequence(chords, opts = {}) {
   ensureCtx();
+  if (seqTimer) { clearInterval(seqTimer); seqTimer = null; }
+  if (seqResolve) { const r = seqResolve; seqResolve = null; r(false); }
   const token = ++seqToken;
   const seq = (opts.voiceLead === false || chords.length < 2 ||
       chords.some(c => !c || !Array.isArray(c.notes) || c.notes.length < 2))
@@ -248,25 +276,44 @@ export function playSequence(chords, opts = {}) {
   const beat = 60 / bpm;
   const beats = opts.beatsPerChord || 4;
   const chordDur = beat * beats;
-  const start = ctx.currentTime + 0.06;
-  seq.forEach((ch, i) => {
-    playChord(ch, { when: start + i * chordDur, dur: chordDur * 1.02,
-      instrument: opts.instrument, bass: opts.bass, gain: opts.gain });
-  });
-  // callbacks visuais alinhados ao relógio de áudio
-  if (opts.onChord) {
-    seq.forEach((ch, i) => {
-      const ms = (start + i * chordDur - ctx.currentTime) * 1000;
-      setTimeout(() => { if (token === seqToken) opts.onChord(i, ch); }, Math.max(0, ms));
-    });
-  }
+  const start = ctx.currentTime + 0.08;
+  // Cauda/crossfade: o acorde sustenta e só libera DEPOIS do próximo entrar.
+  // Antes o envelope zerava exatamente na troca (+ ataque lento do pad) e o
+  // ouvido ouvia um buraco/piscada entre acordes.
+  const tail = Math.min(0.9, Math.max(0.35, chordDur * 0.3));
+  // Lookahead scheduler: timer só acorda; quem manda é ctx.currentTime.
+  // Agenda só os acordes dos próximos 0,4s — sequência longa não cria
+  // milhares de nós de uma vez (GC/CPU = falha em aparelho modesto) e
+  // nenhum acorde nasce no passado nem fora do compasso.
+  let nextIdx = 0, cbIdx = 0;
   let resolveFn;
   const promise = new Promise(r => { resolveFn = r; });
-  seqTimer = setTimeout(() => { if (token === seqToken) resolveFn(true); },
-    (start + seq.length * chordDur - ctx.currentTime) * 1000 + 60);
+  seqResolve = resolveFn;
+  const tick = () => {
+    if (token !== seqToken) return;
+    const horizon = ctx.currentTime + 0.4;
+    while (nextIdx < seq.length && start + nextIdx * chordDur < horizon) {
+      const i = nextIdx++;
+      playChord(seq[i], { when: start + i * chordDur, dur: chordDur + tail,
+        instrument: opts.instrument, bass: opts.bass, gain: opts.gain });
+    }
+    if (opts.onChord) {
+      while (cbIdx < seq.length && start + cbIdx * chordDur <= ctx.currentTime + 0.02) {
+        const i = cbIdx++;
+        try { opts.onChord(i, seq[i]); } catch (_) {}
+      }
+    }
+    if (ctx.currentTime >= start + seq.length * chordDur) {
+      clearInterval(seqTimer); seqTimer = null;
+      if (seqResolve === resolveFn) seqResolve = null;
+      resolveFn(true);
+    }
+  };
+  tick();
+  seqTimer = setInterval(tick, 70);
   return {
     promise,
-    cancel() { if (token === seqToken) { stopAll(); resolveFn(false); } },
+    cancel() { if (token === seqToken) stopAll(); },
     totalSeconds: seq.length * chordDur,
     chords: seq,
   };

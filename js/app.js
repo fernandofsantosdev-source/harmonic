@@ -1839,12 +1839,11 @@ async function immersionLoop(cfg) {
     if (cfg.narration) speak(degrees.map(d =>
       `${T.degreeInfo(d).roman}, ${T.FUNCTIONS[T.degreeInfo(d).fn].name}`).join('. '));
     if (cfg.profile === 'baixo') {
-      const beatMs = 60000 / cfg.bpm * 2;
-      for (const d of degrees) {
-        if (!immersion || immersion.token !== token || immersion.paused) break;
-        A.playNote(T.degreeRoot(key, d) - 12, { instrument:'bass', dur: beatMs/1000 * 0.95 });
-        await sleep(beatMs);
-      }
+      // pelo scheduler de áudio (relógio do AudioContext), não sleep impreciso
+      const chords = degrees.map(d => ({ notes:[T.degreeRoot(key, d) - 12], bass:T.degreeRoot(key, d) - 12 }));
+      currentSeq = A.playSequence(chords, { bpm: cfg.bpm, beatsPerChord: 2,
+        instrument:'bass', bass:false, voiceLead:false });
+      await currentSeq.promise;
     } else {
       const chords = degrees.map(d => T.chordFor(key, d, { seventh: settings().seventh }));
       currentSeq = A.playSequence(chords, { bpm: cfg.bpm, beatsPerChord: cfg.rest ? 6 : 4,
