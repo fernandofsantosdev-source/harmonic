@@ -161,8 +161,8 @@ Feito por Fernando Fernandes Santos.
 - **Videoaulas com o Tom** (`js/videoaulas.js` namespace `VA` +
   `js/videoaulas-longas-a.js` `VALA` + `js/videoaulas-longas-b.js` `VALB`):
   Tom é o maestro de fraque preto, cabeça redonda laranja com equalizador
-  no rosto que pulsa, gravata borboleta verde-água e batuta que rege —
-  SVG próprio animável, sem imagem embutida. 6 aulas curtas + 4 longas de
+  no rosto que pulsa, gravata borboleta prata e batuta que rege —
+  SVG próprio animável, sem imagem embutida. 6 aulas curtas + 10 longas de
   10–15 min em capítulos (1.422–1.859 palavras faladas cada: fundamentos/
   graus, I–IV–V e funções, ouvido assembleiano/tirar louvor, antecipação/
   progressões), narração speechSynthesis pt-BR com a melhor voz pt
@@ -191,8 +191,47 @@ Feito por Fernando Fernandes Santos.
   Todo artigo do Jornal vira vídeo do Tom: roteiro gerado do conteúdo
   (`roteiroArtigo` em `jornal.js` — abertura, explicação, demonstração
   A/B ou simples, fechamento convidando pra treinar) além do texto.
+- **Navegação simples** (usuário novo sabe o que fazer em 5 s): home
+  enxuta com plano do dia, continuar de onde parou e 4 atalhos grandes
+  (Aprender/Treinar/Jornal/Videoaulas); o resto atrás de "Ver tudo".
+  Busca global no topo (aula, exercício, música, artigo, videoaula,
+  ferramenta — sem acento, agrupada), botão Voltar consistente em toda
+  tela interna, treinar agrupado por objetivo (avançado atrás de
+  "Ver tudo"), cursos com níveis/resto recolhidos e ferramentas
+  agrupadas (No ensaio / Estudar e transpor).
+- **Áudio limpo e leve** (`js/audio.js`, harness
+  `tests/audio-leve.test.mjs`): ruído era clipping por soma de ganhos
+  sem headroom (master 0,8, reverb amplificado por chute, caudas
+  somando) — agora master com teto 0,58, highpass 28 Hz, compressor
+  gentil + limiter de verdade (−3 dB, ratio 20), reverb normalizado e
+  ganho por contagem mais forte; pico teórico de todo timbre < 0,95
+  antes do limiter. Travamento era CPU (convolver + até 25
+  osciladores/55 nós por acorde no organ) — modo leve automático
+  detecta aparelho fraco (núcleos/memória/móvel/sampleRate) e degrada
+  em tempo real se o scheduler atrasar: sem convolver, metade dos
+  osciladores, teto de vozes 16 (banda leve: 9 osc/23 nós).
+- **Amostras "piano real"/"violão real"** (`samples/`, 18 OGG, ~348 KB;
+  gerador em `tools/gerar-amostras.mjs`): honestamente, NÃO são
+  gravações de instrumento nem amostras de terceiros — são amostras
+  renderizadas por síntese física (piano modal inarmônico + tampo;
+  violão Karplus-Strong estendido + corpo), raízes a cada 6 semitons
+  transpostas no máximo ±3. Decodificação preguiçosa, 1 fonte por nota
+  (mais leve que o sintetizado), offline no service worker e fallback
+  sintetizado imediato se a amostra ainda não carregou.
+- **10 videoaulas longas do Tom**: +6 em `js/videoaulas-longas-c.js`
+  (namespace `VALC` — campo menor, cadências completas, ritmo/métrica/
+  groove, melodia/ditado/intervalos, harmonia avançada, tirar música
+  de ouvido), mesmo padrão 10–15 min, 5 capítulos × 30 cenas,
+  ~1.330 palavras faladas cada, teclado/pauta sincronizados.
+- **Sincronização sem nuvem** (`js/sincronizacao.js`, namespace `SN`):
+  exportar/importar todo o progresso por código copiável
+  (`HARMONIC1.…` com checksum) ou arquivo JSON compartilhável em
+  Ajustes. Limite honesto, declarado no app: não há nuvem, conta nem
+  servidor — o código/arquivo vai por WhatsApp/e-mail e importa no
+  outro aparelho substituindo o progresso (com confirmação e resumo).
 - Bundle Android: ordem …musica-real→ouvido-mic (`MIC`)→escola (`ESC`)→
   cursos-escola (`CU2`)→jornal (`JR`)→capas (`CP`)→videoaulas (`VA`)→
   videoaulas-longas-a (`VALA`)→videoaulas-longas-b (`VALB`)→
-  cena-videoaula (`CV`)→app. Service worker v16 com os módulos novos e
-  as logos offline.
+  videoaulas-longas-c (`VALC`)→cena-videoaula (`CV`)→
+  sincronizacao (`SN`)→app. Service worker v17 com os módulos novos,
+  as logos e as 18 amostras offline.

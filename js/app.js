@@ -17,7 +17,9 @@ import * as CP from './capas.js'; // capas SVG (namespace CP, depois de JR no bu
 import * as VA from './videoaulas.js';
 import * as VALA from './videoaulas-longas-a.js';
 import * as VALB from './videoaulas-longas-b.js';
+import * as VALC from './videoaulas-longas-c.js'; // longas C (namespace VALC, depois de VALB)
 import * as CV from './cena-videoaula.js'; // cena da videoaula (namespace CV, depois de VALB no bundle)
+import * as SN from './sincronizacao.js'; // exportar/importar progresso (namespace SN, depois de CV)
 
 // Todos os cursos didáticos: ouvido (cursos.js) + escola (cursos-escola.js)
 const TODOS_CURSOS = () => [...CU.CURSOS, ...CU2.CURSOS_ESCOLA];
@@ -123,22 +125,116 @@ function render() {
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
     diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation,
     absoluto:viewAbsolute, ritmo:viewRhythm, diario:viewDaily, estatisticas:viewStats, leitura:viewSightSinging, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings,
-    mic:viewMic, 'ditado-completo':viewDitadoCompleto, 'ritmo-leitura':viewRitmoLeitura, ferramentas:viewFerramentas, escola:viewEscola, jornal:viewJornal, artigo:viewArtigo, videoaulas:viewVideoaulas, videoaula:viewVideoaula };
+    busca:viewBusca, mic:viewMic, 'ditado-completo':viewDitadoCompleto, 'ritmo-leitura':viewRitmoLeitura, ferramentas:viewFerramentas, escola:viewEscola, jornal:viewJornal, artigo:viewArtigo, videoaulas:viewVideoaulas, videoaula:viewVideoaula };
   (views[route.name] || viewHome)();
   const h = app.querySelector('h1');
   if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; try { h.focus({ preventScroll: true }); } catch (_) {} }
 }
-function header(sub = 'sente a harmonia') {
+const ROTAS_RAIZ = ['inicio', 'cursos', 'treinar', 'jornal', 'imersao', 'progresso'];
+function header(sub = 'percepção · harmonia · evolução') {
+  const mostrarVoltar = !ROTAS_RAIZ.includes(route.name);
   return `<div class="topbar">
+    ${mostrarVoltar ? '<button class="btn-voltar" id="h-voltar" aria-label="Voltar pra tela anterior">‹ Voltar</button>' : ''}
     <div class="logo-img" aria-hidden="true"><img src="logo-oficial-icone.png" alt="" width="52" height="52"></div>
     <div><div class="wordmark">HARM<span>O</span>NIC</div><div class="tagline">${esc(sub)}</div></div>
     <div class="spacer"></div>
+    <button class="icon-btn" id="h-busca" aria-label="Buscar aula, exercício, música ou artigo">${icoSVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>')}</button>
     <button class="icon-btn" id="h-settings" aria-label="Ajustes">${ICONES.ajustes}</button>
   </div>`;
 }
 function bindHeader() {
   const b = document.getElementById('h-settings');
   if (b) b.onclick = () => go('ajustes');
+  const busca = document.getElementById('h-busca');
+  if (busca) busca.onclick = () => go('busca');
+  const voltar = document.getElementById('h-voltar');
+  if (voltar) voltar.onclick = () => {
+    if (history.length > 1) history.back();
+    else go('inicio');
+  };
+}
+
+
+// ---------- BUSCA GLOBAL ----------
+function indiceBusca() {
+  const itens = [];
+  const add = (grupo, titulo, desc, rota, params = {}) =>
+    itens.push({ grupo, titulo, desc, rota, params });
+  add('Começar', 'Plano de hoje', 'Sessão do professor: revisão, confusão, aula e música', 'diario');
+  add('Começar', 'Teste de nível do ouvido', 'Descobre teu perfil e por onde começar', 'diagnostico');
+  add('Começar', 'Curso de Percepção dos Graus', 'Um grau de cada vez, 6 fases por grau', 'curso');
+  add('Começar', 'Escola Completa', 'Trilha de ouvido, teoria, ritmo e leitura', 'escola');
+  add('Começar', 'Ferramentas do músico', 'Metrônomo, afinador, transpositor, campo e piano', 'ferramentas');
+  add('Começar', 'Ajustes e sincronização', 'Instrumento, volume, exportar/importar progresso', 'ajustes');
+  for (const c of TODOS_CURSOS()) {
+    add('Cursos', c.titulo, c.descricao, 'curso-didatico', { cursoId: c.id });
+    for (const a of aulasDe(c))
+      add('Aulas', a.titulo, `${c.titulo} — ${a.objetivo}`, 'aula', { cursoId: c.id, aulaId: a.id });
+  }
+  for (const e of EXERCISES)
+    add('Exercícios', e.title, e.desc, 'treinar', {});
+  for (const a of JR.ARTIGOS)
+    add('Jornal', a.titulo, a.resumo, 'artigo', { id: a.id });
+  for (const v of TODAS_VIDEOAULAS())
+    add('Videoaulas', v.titulo, v.desc, 'videoaula', { id: v.id });
+  for (const m of MU.MUSICAS)
+    add('Músicas', m.titulo, `${m.artista} · ${m.estilo}`, 'musica-jogo', { musicaId: m.id });
+  for (const caminho of PATHS)
+    add('Caminhos de ouvido', caminho.name, caminho.tagline, 'caminho', { pathId: caminho.id });
+  return itens;
+}
+const semAcentoBusca = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function filtrarBusca(termo) {
+  const palavras = semAcentoBusca(termo).split(/\s+/).filter(Boolean);
+  if (!palavras.length) return [];
+  return indiceBusca().filter(i => {
+    const texto = semAcentoBusca(i.grupo + ' ' + i.titulo + ' ' + i.desc);
+    return palavras.every(p => texto.includes(p));
+  }).slice(0, 40);
+}
+function viewBusca() {
+  const termo = route.params.termo || '';
+  const resultados = filtrarBusca(termo);
+  const grupos = [...new Set(resultados.map(r => r.grupo))];
+  app.innerHTML = `<div class="view">${header('buscar')}
+    <h1>O que tu procura?</h1>
+    <p style="margin:8px 0 16px">Aula, exercício, música, artigo do Jornal ou videoaula — digita e vai direto.</p>
+    <input type="search" id="busca-input" value="${esc(termo)}" placeholder="Ex.: cadência, metrônomo, harmonia negativa…"
+      aria-label="Buscar no HARMONIC" style="width:100%;font-size:1.05rem;padding:16px">
+    ${termo && !resultados.length ? `<div class="empty-state" style="margin-top:20px">
+      <h3>Nada com “${esc(termo)}”</h3><p>Tenta uma palavra mais curta, tipo “grau”, “ritmo” ou “jornal”.</p></div>` : ''}
+    ${!termo ? `<div class="row" style="margin-top:16px;flex-wrap:wrap;gap:8px" role="group" aria-label="Buscas rápidas">
+      ${['graus', 'cadência', 'metrônomo', 'ditado', 'jornal', 'videoaula', 'menor'].map(t =>
+        `<button class="chip" data-busca-rapida="${t}">${t}</button>`).join('')}
+    </div>` : ''}
+    ${grupos.map(g => `<div class="busca-grupo"><h2>${esc(g)}</h2>
+      ${resultados.filter(r => r.grupo === g).map(r => {
+        const idx = resultados.indexOf(r);
+        return `<button class="busca-item" data-busca-idx="${idx}">
+          <span style="flex:1"><strong>${esc(r.titulo)}</strong>
+          <small class="tiny" style="display:block;margin-top:2px">${esc(r.desc)}</small></span>
+          <span aria-hidden="true">›</span></button>`;
+      }).join('')}
+    </div>`).join('')}
+  </div>`;
+  bindHeader();
+  const input = document.getElementById('busca-input');
+  let timer = null;
+  input.oninput = e => {
+    clearTimeout(timer);
+    timer = setTimeout(() => go('busca', { termo: e.target.value }), 350);
+  };
+  if (termo) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  app.querySelectorAll('[data-busca-rapida]').forEach(b => b.onclick = () =>
+    go('busca', { termo: b.dataset.buscaRapida }));
+  app.querySelectorAll('[data-busca-idx]').forEach(b => b.onclick = () => {
+    const r = resultados[Number(b.dataset.buscaIdx)];
+    if (r.grupo === 'Exercícios') {
+      const ex = EXERCISES.find(e => e.title === r.titulo);
+      if (ex) { goExercise(ex.type); return; }
+    }
+    go(r.rota, r.params);
+  });
 }
 
 // ---------- INÍCIO / DASHBOARD ----------
@@ -190,6 +286,44 @@ function viewHome() {
         <p>Detectado no teu histórico (${conf.count} trocas). Aula e comparação feitas pra esse par.</p></div>
         <span class="arrow">›</span></button>` : ''}`; })()}
 
+
+    <nav class="atalhos" aria-label="O que tu quer fazer agora">
+      <button class="atalho" data-atalho="cursos" style="--accent:#ff7a1a">
+        <span class="ico">${ICONES.escola}</span><h3>Aprender</h3>
+        <p>Cursos e aulas passo a passo</p></button>
+      <button class="atalho" data-atalho="treinar" style="--accent:#c9ccd1">
+        <span class="ico">${icoSVG('<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/>')}</span><h3>Treinar</h3>
+        <p>Exercícios de ouvido por objetivo</p></button>
+      <button class="atalho" data-atalho="jornal" style="--accent:#ffb020">
+        <span class="ico">${icoSVG('<rect x="4" y="5" width="13" height="15" rx="2"/><path d="M17 9h2a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2M8 9h5M8 13h5M8 17h5"/>')}</span><h3>Jornal</h3>
+        <p>Artigo e vídeo do Tom de hoje</p></button>
+      <button class="atalho" data-atalho="videoaulas" style="--accent:#ff7a1a">
+        <span class="ico">${icoSVG('<circle cx="12" cy="12" r="8.5"/><path d="m10 8.5 5 3.5-5 3.5Z"/>')}</span><h3>Videoaulas</h3>
+        <p>O Tom explica no teclado</p></button>
+    </nav>
+
+    ${(() => { const art = JR.artigoDoDia(new Date().toISOString().slice(0,10));
+      return `<button class="destaque-jornal" id="home-jornal">
+        <span class="capa">${CP.capaArtigoSVG(art)}</span>
+        <span class="corpo">
+          <span class="selo">Jornal · artigo do dia</span>
+          <h3>${esc(art.titulo)}</h3>
+          <p>${esc(art.resumo)}</p>
+          <p style="margin-top:12px;font-weight:850;color:var(--laranja)">Ler a edição de hoje ›</p>
+        </span></button>`; })()}
+    <div class="tom-faixa">
+      <div class="tom-arte" aria-hidden="true">${VA.mascoteSVG('apontando')}</div>
+      <div>
+        <p class="kicker teal">Videoaulas com o Tom</p>
+        <h3>O maestro explica, toca e pergunta</h3>
+        <p>Aula guiada cena a cena, com narração, exemplo tocado na hora que ele menciona
+        e pausa pra tu responder antes da correção.</p>
+        <button class="btn teal" id="home-videoaulas" style="margin-top:14px">Assistir com o Tom</button>
+      </div>
+    </div>
+
+    <details class="ver-tudo">
+      <summary>Ver tudo: cursos, progresso e caminhos</summary>
     <h2>Aprender: cursos</h2>
     <p class="small" style="margin-bottom:12px">Aqui o app ensina antes de exercitar:
     cada aula explica o conceito, toca exemplos guiados e só depois manda pro treino.
@@ -260,26 +394,6 @@ function viewHome() {
       Começa pelo I e pelo V — a base de tudo.</p></div>
       <span class="arrow">›</span></button>
 
-    <h2 class="sec-ambar">Escola, jornal e videoaulas</h2>
-    ${(() => { const art = JR.artigoDoDia(new Date().toISOString().slice(0,10));
-      return `<button class="destaque-jornal" id="home-jornal">
-        <span class="capa">${CP.capaArtigoSVG(art)}</span>
-        <span class="corpo">
-          <span class="selo">Jornal · artigo do dia</span>
-          <h3>${esc(art.titulo)}</h3>
-          <p>${esc(art.resumo)}</p>
-          <p style="margin-top:12px;font-weight:850;color:var(--laranja)">Ler a edição de hoje ›</p>
-        </span></button>`; })()}
-    <div class="tom-faixa">
-      <div class="tom-arte" aria-hidden="true">${VA.mascoteSVG('apontando')}</div>
-      <div>
-        <p class="kicker teal">Videoaulas com o Tom</p>
-        <h3>O maestro explica, toca e pergunta</h3>
-        <p>Aula guiada cena a cena, com narração, exemplo tocado na hora que ele menciona
-        e pausa pra tu responder antes da correção.</p>
-        <button class="btn teal" id="home-videoaulas" style="margin-top:14px">Assistir com o Tom</button>
-      </div>
-    </div>
     <div class="grid" style="margin-top:16px">
       <button class="menu-item" id="home-escola" style="--accent:#c9ccd1">
         <div class="ico">${ICONES.escola}</div>
@@ -307,6 +421,7 @@ function viewHome() {
       <span class="teal">♫</span></div>`).join('')
       : '<p>Nenhuma sessão ainda. Toca em “Começar agora” e ouve o primeiro acorde em segundos.</p>'}
     </div>
+    </details>
   </div>`;
   bindHeader();
   const hp = document.getElementById('home-proxima');
@@ -316,6 +431,7 @@ function viewHome() {
   if (hc) hc.onclick = () => { const conf = ST.topConfusion();
     if (conf) { const r = aulaParaConfusao(conf.a, conf.b);
       go('aula', { cursoId: r.cursoId, aulaId: r.aulaId }); } };
+  app.querySelectorAll('[data-atalho]').forEach(b => b.onclick = () => go(b.dataset.atalho));
   document.getElementById('home-cursos').onclick = () => go('cursos');
   app.querySelectorAll('[data-curso]').forEach(b =>
     b.onclick = () => go('curso-didatico', { cursoId: b.dataset.curso }));
@@ -549,7 +665,8 @@ function viewCursos() {
       <div style="flex:1"><h3>${p.done ? 'Continuar' : 'Começar'}: ${esc(prox.aula.titulo)}</h3>
       <p>${esc(prox.curso.titulo)} — ${esc(prox.aula.objetivo)}</p></div>
       <span class="arrow">›</span></button>` : ''}
-    <h2 style="margin-top:0">Caminho por dificuldade</h2>
+    <details class="ver-tudo" style="margin-top:0">
+      <summary>Caminho por dificuldade (${NIVEIS.length} níveis)</summary>
     <p class="small" style="margin-bottom:12px">Não são os sete graus de uma vez:
     primeiro sensação, depois função, depois grau, depois música real.</p>
     <div class="grid" style="margin-bottom:8px">
@@ -558,8 +675,12 @@ function viewCursos() {
         <div style="flex:1"><h3>Nível ${nv.n} · ${esc(nv.titulo)}</h3><p>${esc(nv.desc)}</p></div>
         <span class="arrow">›</span></button>`).join('')}
     </div>
+    </details>
     <h2 class="sec-teal">Cursos completos</h2>
-    <div class="revista-grade">${TODOS_CURSOS().map(cursoCard).join('')}</div>
+    <div class="revista-grade">${TODOS_CURSOS().slice(0, 6).map(cursoCard).join('')}</div>
+    <details class="ver-tudo"><summary>Ver todos os cursos (${TODOS_CURSOS().length})</summary>
+      <div class="revista-grade" style="margin-top:14px">${TODOS_CURSOS().slice(6).map(cursoCard).join('')}</div>
+    </details>
     <button class="menu-item" id="aprender-escola" style="margin-top:20px;--accent:#c9ccd1">
       <div class="ico">${ICONES.escola}</div>
       <div style="flex:1"><h3>Escola Completa: a trilha</h3>
@@ -1374,11 +1495,29 @@ function viewTrain() {
       <div style="flex:1"><h3>Biblioteca de músicas: fala os graus</h3>
       <p>${MU.MUSICAS.length} músicas reais por estilo e dificuldade. Ouve a progressão e responde grau por grau.</p></div>
       <span class="arrow">›</span></button>
-    <div class="grid">
-      ${EXERCISES.map((e, i) => `<button class="menu-item" data-ex="${e.type}" style="--accent:${['#ff7a00','#c9ccd1','#ffb020'][i % 3]}">
+    ${(() => {
+      const GRUPOS_TREINO = [
+        ['Graus e funções', 'O coração: sentir repouso, abertura e tensão',
+          ['compare','function','recognition','anticipation','application','bass','cadence','menor']],
+        ['Melodia, ritmo e leitura', 'Cantar, ditar e bater no tempo',
+          ['interval','melodia','leitura','dictation','ditado-completo','sing','ritmo','ritmo-leitura','metrica','bpm']],
+        ['Harmonia avançada', 'Inversões, tensões, secundárias e modulação',
+          ['secundarias','inversoes','tensoes','modulacao','acordes','escalas']],
+        ['Ouvido fino e ferramentas', 'Afinação, frequências, ouvido absoluto e o teu jeito',
+          ['afinacao','eq','absoluto','custom','mic','ferramentas']],
+      ];
+      const item = (e, i) => `<button class="menu-item" data-ex="${e.type}" style="--accent:${['#ff7a00','#c9ccd1','#ffb020'][i % 3]}">
         <div class="ico">${e.ico}</div>
-        <div><h3>${e.title}</h3><p>${e.desc}</p></div><span class="arrow">›</span></button>`).join('')}
-    </div>
+        <div><h3>${e.title}</h3><p>${e.desc}</p></div><span class="arrow">›</span></button>`;
+      return GRUPOS_TREINO.map(([nome, desc, tipos], gi) => {
+        const itens = tipos.map(t => EXERCISES.find(e => e.type === t)).filter(Boolean);
+        const corpo = `<div class="grid">${itens.map((e, i) => item(e, i)).join('')}</div>`;
+        return gi < 2
+          ? `<div class="grupo-objetivo"><h2>${nome}</h2><p class="small" style="margin-bottom:12px">${desc}</p>${corpo}</div>`
+          : `<details class="ver-tudo"><summary>${nome}</summary>
+              <p class="small" style="margin:4px 0 12px">${desc}</p>${corpo}</details>`;
+      }).join('');
+    })()}
   </div>`;
   bindHeader();
   const cb = document.getElementById('confusion-btn');
@@ -2317,6 +2456,10 @@ function viewSettings() {
       <label class="field" style="margin-top:0">Instrumento padrão</label>
       <select id="set-instrument">${A.INSTRUMENTS.map(i =>
         `<option value="${i.id}" ${i.id===s.instrument?'selected':''}>${i.name}</option>`).join('')}</select>
+      <p class="tiny" style="margin-top:8px">“Piano real” e “Violão real” usam amostras locais
+      geradas por síntese física (modelo de corda e tampo renderizado em arquivo, ~348 KB no total) —
+      não são gravações de instrumento nem amostras de terceiros. Carregam sob demanda, funcionam
+      offline e, se faltarem, o app toca o timbre sintetizado na hora, sem travar.</p>
       <label class="field">Tonalidade de referência</label>
       <select id="set-key">${T.KEYS.map(k =>
         `<option value="${k.id}" ${k.id===s.keyId?'selected':''}>${k.name}</option>`).join('')}</select>
@@ -2336,15 +2479,28 @@ function viewSettings() {
       <button class="btn ghost block" id="set-test" style="margin-top:18px">▶ Ouvir I–IV–V–I com esses ajustes</button>
     </div>
     <div class="card" style="margin-top:16px">
-      <h3>Teus dados</h3>
-      <p class="small" style="margin:8px 0">Progresso, estatísticas e progressões salvas ficam
-      só neste aparelho (armazenamento local). Nada sai daqui. O app funciona offline
-      depois do primeiro carregamento.</p>
-      <div class="row">
-        <button class="btn ghost" id="set-export">⬇ Exportar backup</button>
-        <button class="btn ghost" id="set-import">⬆ Importar backup</button>
-        <input type="file" id="set-import-file" accept="application/json" hidden>
+      <h3>Teus dados e sincronização</h3>
+      <p class="small" style="margin:8px 0">Progresso, estatísticas, jornal e videoaulas ficam
+      só neste aparelho. <strong>Não há nuvem nem conta</strong>: pra levar pra outro aparelho,
+      exporta o código ou o arquivo aqui e importa lá (pode mandar por WhatsApp/e-mail pra ti mesmo).</p>
+      <label class="field">Teu código de progresso</label>
+      <textarea id="set-codigo" rows="3" readonly aria-label="Código de progresso pra copiar"
+        style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c0c0d;color:var(--muted);font:inherit;font-size:.8rem;word-break:break-all"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary small-btn" id="set-copiar">Copiar código</button>
+        <button class="btn ghost small-btn" id="set-export">Baixar arquivo</button>
+        <button class="btn ghost small-btn" id="set-compartilhar">Compartilhar</button>
       </div>
+      <label class="field">Importar de outro aparelho</label>
+      <textarea id="set-codigo-import" rows="3" placeholder="Cola aqui o código HARMONIC1.… do outro aparelho"
+        aria-label="Colar código de progresso pra importar"
+        style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0c0c0d;color:var(--text);font:inherit;font-size:.85rem"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn teal small-btn" id="set-import-codigo">Importar código</button>
+        <button class="btn ghost small-btn" id="set-import">Importar arquivo</button>
+        <input type="file" id="set-import-file" accept="application/json,.json,.txt" hidden>
+      </div>
+      <p class="tiny" id="set-sync-aviso" style="margin-top:10px" role="status"></p>
       <button class="btn ghost" id="set-reset" style="color:var(--bad);margin-top:12px">Apagar meu progresso</button>
     </div>
     <p class="tiny center" style="margin-top:20px">HARMONIC · percepção harmônica pelo sentimento ·
@@ -2352,7 +2508,10 @@ function viewSettings() {
   </div>`;
   bindHeader();
   const $ = id => document.getElementById(id);
-  $('set-instrument').onchange = e => ST.setSetting('instrument', e.target.value);
+  $('set-instrument').onchange = e => {
+    ST.setSetting('instrument', e.target.value);
+    if (e.target.value.endsWith('-real')) A.precarregarSamples();
+  };
   $('set-key').onchange = e => ST.setSetting('keyId', e.target.value);
   $('set-bpm').oninput = e => { $('set-bpm-label').textContent = e.target.value + ' bpm';
     ST.setSetting('bpm', Number(e.target.value)); };
@@ -2363,26 +2522,44 @@ function viewSettings() {
   $('set-narr').onchange = e => ST.setSetting('narration', e.target.checked);
   $('set-goal').onchange = e => ST.setSetting('goalMin', Number(e.target.value));
   $('set-test').onclick = () => seqPlayer([1,4,5,1], curKey(), {})();
+  const pacoteAtual = () => SN.montarPacote(Object.fromEntries(
+    SN.CHAVES_PROGRESSO.map(k => [k, localStorage.getItem(k)])));
+  $('set-codigo').value = SN.pacoteParaCodigo(pacoteAtual());
+  $('set-copiar').onclick = async () => {
+    const codigo = $('set-codigo').value;
+    try { await navigator.clipboard.writeText(codigo); toast('Código copiado. Cola no outro aparelho.'); }
+    catch (_) { $('set-codigo').select(); toast('Seleciona e copia o código manualmente.'); }
+  };
   $('set-export').onclick = () => {
-    const blob = new Blob([localStorage.getItem('harmonic-v1') || '{}'],
-      { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(pacoteAtual(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `harmonic-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `harmonic-progresso-${new Date().toISOString().slice(0,10)}.json`;
     a.click(); URL.revokeObjectURL(a.href);
-    toast('Backup baixado. Guarda esse arquivo.');
+    toast('Arquivo baixado. Guarda ou manda pra ti mesmo.');
   };
+  $('set-compartilhar').onclick = async () => {
+    const codigo = $('set-codigo').value;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Meu progresso no HARMONIC', text: codigo }); }
+      catch (_) {}
+    } else toast('Este aparelho não tem compartilhamento direto — copia o código.');
+  };
+  const aplicarPacote = pacote => {
+    if (!pacote) { $('set-sync-aviso').textContent = 'Código/arquivo inválido ou adulterado — nada foi importado.'; return; }
+    const r = SN.resumoPacote(pacote);
+    const quando = r.exportadoEm ? new Date(r.exportadoEm).toLocaleString('pt-BR') : 'data desconhecida';
+    if (!confirm(`Importar progresso exportado em ${quando}? (${r.aulasConcluidas} aulas concluídas, ${r.sessoes} sessões) Ele substitui o progresso atual deste aparelho.`)) return;
+    for (const [k, v] of Object.entries(pacote.dados)) localStorage.setItem(k, v);
+    location.reload();
+  };
+  $('set-import-codigo').onclick = () =>
+    aplicarPacote(SN.codigoParaPacote($('set-codigo-import').value));
   $('set-import').onclick = () => $('set-import-file').click();
   $('set-import-file').onchange = e => {
     const f = e.target.files[0]; if (!f) return;
-    f.text().then(txt => {
-      const data = JSON.parse(txt);
-      if (!data || typeof data !== 'object' || !data.settings)
-        throw new Error('formato');
-      if (!confirm('Importar esse backup? Ele substitui o progresso atual deste aparelho.')) return;
-      localStorage.setItem('harmonic-v1', JSON.stringify(data));
-      location.reload();
-    }).catch(() => toast('Arquivo inválido — não é um backup do HARMONIC.'));
+    f.text().then(txt => aplicarPacote(SN.codigoParaPacote(txt)))
+      .catch(() => { $('set-sync-aviso').textContent = 'Não consegui ler esse arquivo.'; });
   };
   $('set-reset').onclick = () => {
     if (confirm('Apagar todo o progresso, estatísticas e progressões salvas?')) {
@@ -4781,14 +4958,15 @@ function viewFerramentas() {
     <h1>Ferramentas do músico</h1>
     <p style="margin:8px 0 16px">O que tu precisa no ensaio, sem sair do app.</p>
     <div class="ferramenta-grade" role="group" aria-label="Ferramentas">
-      ${[['metronomo','Metrônomo','Andamento, compasso e subdivisão'],
+      ${[['No ensaio', [['metronomo','Metrônomo','Andamento, compasso e subdivisão'],
          ['afinador','Afinador','Cromático, com cents'],
-         ['tom','Tom de referência','Nota pra afinar de ouvido'],
-         ['transpositor','Transpositor de cifra','Cola a cifra, muda o tom'],
+         ['tom','Tom de referência','Nota pra afinar de ouvido']]],
+         ['Estudar e transpor', [['transpositor','Transpositor de cifra','Cola a cifra, muda o tom'],
          ['campo','Campo harmônico','Toca cada grau do tom'],
-         ['piano','Piano','Teclado tocável']]
-        .map(([id, nome, desc]) => `<button class="ferramenta-item ${aba === id ? 'on' : ''}" data-ferr="${id}" aria-pressed="${aba === id}">
-          <strong>${nome}</strong><span>${desc}</span></button>`).join('')}
+         ['piano','Piano','Teclado tocável']]]]
+        .map(([grupo, itens]) => `<div style="grid-column:1/-1"><h2 style="margin:6px 0 2px">${grupo}</h2></div>` +
+          itens.map(([id, nome, desc]) => `<button class="ferramenta-item ${aba === id ? 'on' : ''}" data-ferr="${id}" aria-pressed="${aba === id}">
+          <strong>${nome}</strong><span>${desc}</span></button>`).join('')).join('')}
     </div>
     <div id="ferr-corpo" style="margin-top:20px"></div>
   </div>`;
@@ -5321,7 +5499,7 @@ function viewArtigo() {
 // no mesmo formato {id,titulo,desc,duracaoMin,capitulos:[{titulo,cenas}],
 // verificacao} num dos arquivos de longas (ou novo arquivo + import aqui e
 // namespace no bundle) — o player achata capítulos em cenas sozinho.
-const TODAS_VIDEOAULAS = () => [...VA.VIDEOAULAS, ...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B];
+const TODAS_VIDEOAULAS = () => [...VA.VIDEOAULAS, ...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B, ...VALC.VIDEOAULAS_LONGAS_C];
 function cenasDaAula(aula) {
   if (aula.cenas) return aula.cenas.map(c => ({ ...c, capitulo: null }));
   return (aula.capitulos || []).flatMap((cap, ci) =>
@@ -5364,7 +5542,7 @@ function viewVideoaulas() {
       </div>
     </div>
     <h2>Aulas longas</h2>
-    <div class="grid">${[...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B].map(item).join('')}</div>
+    <div class="grid">${[...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B, ...VALC.VIDEOAULAS_LONGAS_C].map(item).join('')}</div>
     <h2 class="sec-teal">Aulas curtas</h2>
     <div class="grid">${VA.VIDEOAULAS.map(item).join('')}</div>
   </div>`;
