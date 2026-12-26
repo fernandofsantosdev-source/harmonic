@@ -138,3 +138,42 @@ Feito por Fernando Fernandes Santos.
   alvos ≥44 px, `prefers-reduced-motion`, celular ≤380 px sem corte, skip link,
   `aria-current` nas abas, migração de estado robusta com log de evolução
   (data local, capado) e service worker v13 offline com todos os módulos.
+
+## Escola completa, jornal, videoaulas e design
+
+- **Microfone** (`js/ouvido-mic.js`, namespace `MIC`): nota e acorde que o
+  aluno toca (autocorrelação normalizada + chroma/template matching),
+  afinador cromático com cents e exercício "toque o grau" conferido pelo
+  microfone. Limite honesto na tela: ambiente silencioso, um instrumento.
+- **Escola** (`js/escola.js`, namespace `ESC`): ditado melódico completo
+  (4–8 notas, trecho, pauta SVG), leitura rítmica com figuras/compasso e
+  correção em ms, transpositor de cifra, campo harmônico maior/menor,
+  metrônomo (compasso/subdivisão/tap tempo), tom de referência, piano de
+  duas oitavas e trilha Escola Completa em 6 níveis.
+- **Cursos da escola** (`js/cursos-escola.js`, namespace `CU2`): leitura de
+  partitura, intervalos/escalas/modos, harmonia avançada, acordes/campo
+  harmônico e cifras pro culto — 5 cursos, 23 aulas no mesmo formato
+  conceito → demonstração → atenção → verificação.
+- **Jornal** (`js/jornal.js`, namespace `JR`): 6ª aba com 26 artigos de
+  curiosidades (harmonia negativa com espelho calculado, série harmônica,
+  temperamento, Nashville…), demonstração sonora/A-B, busca, artigo do
+  dia determinístico, favoritos/lidos locais e "treinar isso".
+- **Videoaulas com o Tom** (`js/videoaulas.js` namespace `VA` +
+  `js/videoaulas-longas-a.js` `VALA` + `js/videoaulas-longas-b.js` `VALB`):
+  Tom é o maestro de fraque preto, cabeça redonda laranja com equalizador
+  no rosto que pulsa, gravata borboleta verde-água e batuta que rege —
+  SVG próprio animável, sem imagem embutida. 6 aulas curtas + 4 longas de
+  10–15 min em capítulos (1.422–1.859 palavras faladas cada: fundamentos/
+  graus, I–IV–V e funções, ouvido assembleiano/tirar louvor, antecipação/
+  progressões), narração speechSynthesis pt-BR com a melhor voz pt
+  disponível + legenda sempre visível e mudo opcional, exemplos sonoros
+  sincronizados, pausas pra responder, capítulos navegáveis, progresso
+  salvo pra continuar depois e verificação no fim. Aula longa nova: mesmo
+  formato `{capitulos:[{titulo,cenas}]}` num arquivo de longas + import —
+  o player achata capítulos em cenas sozinho.
+- **Design anti-IA**: sem emoji na interface (ícones SVG de traço), sem
+  gradientes/glow/blur, menu em linhas com divisor, grafite fosco com
+  laranja/verde-água contidos, microcopy direto.
+- Bundle Android: ordem …musica-real→ouvido-mic (`MIC`)→escola (`ESC`)→
+  cursos-escola (`CU2`)→jornal (`JR`)→videoaulas (`VA`)→videoaulas-longas-a (`VALA`)→videoaulas-longas-b (`VALB`)→app. Service
+  worker v15 com os módulos novos offline.

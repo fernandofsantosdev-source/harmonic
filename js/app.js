@@ -9,6 +9,33 @@ import * as MU from './musicas.js';
 import * as PR from './professor.js';
 import * as EN from './ensaio.js';
 import * as MR from './musica-real.js';
+import * as MIC from './ouvido-mic.js';
+import * as ESC from './escola.js';
+import * as CU2 from './cursos-escola.js';
+import * as JR from './jornal.js';
+import * as VA from './videoaulas.js';
+import * as VALA from './videoaulas-longas-a.js';
+import * as VALB from './videoaulas-longas-b.js';
+
+// Todos os cursos didáticos: ouvido (cursos.js) + escola (cursos-escola.js)
+const TODOS_CURSOS = () => [...CU.CURSOS, ...CU2.CURSOS_ESCOLA];
+const aulasDe = c => CU.aulasDoCurso(c);
+const localizarAulaGeral = (cursoId, aulaId) =>
+  CU.localizarAula(cursoId, aulaId) || CU2.localizarAulaEscola(cursoId, aulaId);
+// Ícones desenhados (SVG de traço, sem emoji na interface)
+const icoSVG = paths => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const ICONES = {
+  inicio: icoSVG('<path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/>'),
+  aprender: icoSVG('<path d="M5 4h13v16H5z"/><path d="M9 4v16"/>'),
+  treinar: icoSVG('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'),
+  jornal: icoSVG('<path d="M4 5h13v14H4z"/><path d="M17 8h3v11h-3"/><path d="M7 9h7M7 13h7M7 17h4"/>'),
+  imersao: icoSVG('<path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z"/>'),
+  progresso: icoSVG('<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l4-5 3 3 4-6"/>'),
+  mic: icoSVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/>'),
+  ferramentas: icoSVG('<path d="M14 7a4 4 0 0 1 5-4l-3 3 2 2 3-3a4 4 0 0 1-5 5L7 19a2 2 0 0 1-3-3l9-9z"/>'),
+  escola: icoSVG('<path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11v5c0 1.5 10 1.5 10 0v-5"/>'),
+  video: icoSVG('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>'),
+};
 
 const app = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -46,11 +73,12 @@ const fmtMin = sec => sec < 60 ? `${Math.round(sec)}s` : `${Math.floor(sec/60)}m
 
 // ---------- navegação ----------
 const TABS = [
-  { id:'inicio',    ico:'◎', label:'Início' },
-  { id:'cursos',    ico:'≡', label:'Aprender' },
-  { id:'treinar',   ico:'◉', label:'Treinar' },
-  { id:'imersao',   ico:'☾', label:'Imersão' },
-  { id:'progresso', ico:'↗', label:'Progresso' },
+  { id:'inicio',    ico:ICONES.inicio, label:'Início' },
+  { id:'cursos',    ico:ICONES.aprender, label:'Aprender' },
+  { id:'treinar',   ico:ICONES.treinar, label:'Treinar' },
+  { id:'jornal',    ico:ICONES.jornal, label:'Jornal' },
+  { id:'imersao',   ico:ICONES.imersao, label:'Imersão' },
+  { id:'progresso', ico:ICONES.progresso, label:'Progresso' },
 ];
 let route = { name:'inicio', params:{} };
 function go(name, params = {}, push = true) {
@@ -76,9 +104,10 @@ function updateImmChip() {
 }
 function render() {
   const tabAtiva = ['cursos','curso-didatico','aula','trilha','licao','curso','modulo',
-    'aula-guiada','curso-treino'].includes(route.name) ? 'cursos'
+    'aula-guiada','curso-treino','escola','videoaulas','videoaula'].includes(route.name) ? 'cursos'
     : ['progresso','estatisticas','perfil','diagnostico'].includes(route.name) ? 'progresso'
-    : ['exercicio','caminho','cantar','ditado','absoluto','ritmo','leitura','diario','personalizado','musicas','musica-jogo','ensaio','progressoes'].includes(route.name) ? 'treinar'
+    : ['exercicio','caminho','cantar','ditado','absoluto','ritmo','leitura','diario','personalizado','musicas','musica-jogo','ensaio','progressoes','mic','ditado-completo','ritmo-leitura','ferramentas'].includes(route.name) ? 'treinar'
+    : ['jornal','artigo'].includes(route.name) ? 'jornal'
     : route.name;
   tabbar.innerHTML = TABS.map(t =>
     `<button data-tab="${t.id}" class="${tabAtiva===t.id?'on':''}" aria-label="${t.label}"${tabAtiva===t.id?' aria-current="page"':''}>
@@ -90,7 +119,8 @@ function render() {
     exercicio:viewExercise, caminho:viewPath, curso:viewCourse, modulo:viewModule,
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
     diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation,
-    absoluto:viewAbsolute, ritmo:viewRhythm, diario:viewDaily, estatisticas:viewStats, leitura:viewSightSinging, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
+    absoluto:viewAbsolute, ritmo:viewRhythm, diario:viewDaily, estatisticas:viewStats, leitura:viewSightSinging, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings,
+    mic:viewMic, 'ditado-completo':viewDitadoCompleto, 'ritmo-leitura':viewRitmoLeitura, ferramentas:viewFerramentas, escola:viewEscola, jornal:viewJornal, artigo:viewArtigo, videoaulas:viewVideoaulas, videoaula:viewVideoaula };
   (views[route.name] || viewHome)();
   const h = app.querySelector('h1');
   if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; try { h.focus({ preventScroll: true }); } catch (_) {} }
@@ -130,7 +160,7 @@ function viewHome() {
     ${(() => { const prox = proximaAula(); const conf = ST.topConfusion();
       return `${prox ? `<button class="menu-item" id="home-proxima" style="margin-top:18px;--accent:#ff7a1a">
         <div class="ico">▶</div>
-        <div style="flex:1"><h3>${ST.progressoAulas(CU.CURSOS.flatMap(c => CU.aulasDoCurso(c).map(a => a.id))).done ? 'Continuar a aula' : 'Tua primeira aula'}: ${esc(prox.aula.titulo)}</h3>
+        <div style="flex:1"><h3>${ST.progressoAulas(TODOS_CURSOS().flatMap(c => aulasDe(c).map(a => a.id))).done ? 'Continuar a aula' : 'Tua primeira aula'}: ${esc(prox.aula.titulo)}</h3>
         <p>${esc(prox.curso.titulo)} — ${esc(prox.aula.objetivo)}</p></div>
         <span class="arrow">›</span></button>` : ''}
       ${conf ? `<button class="menu-item" id="home-confusao" style="margin-top:14px;--accent:#2dd4bf">
@@ -142,8 +172,8 @@ function viewHome() {
     <h2>Aprender: cursos</h2>
     <p class="small" style="margin-bottom:12px">Aqui o app ensina antes de exercitar:
     cada aula explica o conceito, toca exemplos guiados e só depois manda pro treino.
-    ${(() => { const p = ST.progressoAulas(CU.CURSOS.flatMap(c => CU.aulasDoCurso(c).map(a => a.id)));
-      return p.done ? `Tu já concluiu ${p.done} de ${p.total} aulas (${p.pct}%).` : `${CU.totalAulasDidaticas()} aulas em ${CU.CURSOS.length} cursos.`; })()}</p>
+    ${(() => { const p = ST.progressoAulas(TODOS_CURSOS().flatMap(c => aulasDe(c).map(a => a.id)));
+      return p.done ? `Tu já concluiu ${p.done} de ${p.total} aulas (${p.pct}%).` : `${TODOS_CURSOS().reduce((n,c)=>n+aulasDe(c).length,0)} aulas em ${TODOS_CURSOS().length} cursos.`; })()}</p>
     <div class="grid">
       ${CU.CURSOS.slice(0, 3).map(c => { const aulas = CU.aulasDoCurso(c);
         const p = ST.progressoAulas(aulas.map(a => a.id));
@@ -156,7 +186,7 @@ function viewHome() {
           <span class="arrow">›</span></button>`; }).join('')}
     </div>
     <button class="btn ghost block" id="home-cursos" style="margin-top:14px">
-      Ver todos os ${CU.CURSOS.length} cursos →</button>
+      Ver todos os ${TODOS_CURSOS().length} cursos →</button>
 
     <div class="card" style="margin-top:16px">
       <div class="row" style="justify-content:space-between">
@@ -193,7 +223,7 @@ function viewHome() {
     <button class="menu-item" id="home-daily" style="margin-top:22px;--accent:#ff7a1a">
       <div class="ico">↻</div>
       <div style="flex:1"><h3>Plano de hoje · professor</h3>
-      <p>${esc((PR.planoDoDia(s, { cursos: CU.CURSOS, musicas: MU.MUSICAS })[0] || {}).titulo || 'Sessão curta e misturada')}.
+      <p>${esc((PR.planoDoDia(s, { cursos: TODOS_CURSOS(), musicas: MU.MUSICAS })[0] || {}).titulo || 'Sessão curta e misturada')}.
       Revisão, tua confusão, próxima aula e música — na ordem certa.</p></div>
       <span class="arrow">›</span></button>
     ${ST.S().profile
@@ -223,6 +253,25 @@ function viewHome() {
       Começa pelo I e pelo V — a base de tudo.</p></div>
       <span class="arrow">›</span></button>
 
+    <h2>Escola, jornal e videoaulas</h2>
+    <div class="grid">
+      <button class="menu-item" id="home-escola" style="--accent:#2dd4bf">
+        <div class="ico">${ICONES.escola}</div>
+        <div style="flex:1"><h3>Escola Completa</h3>
+        <p>Trilha de ouvido, teoria, ritmo e leitura em 6 níveis.</p></div><span class="arrow">›</span></button>
+      <button class="menu-item" id="home-jornal" style="--accent:#ff7a1a">
+        <div class="ico">${ICONES.jornal}</div>
+        <div style="flex:1"><h3>Jornal: ${esc(JR.artigoDoDia(new Date().toISOString().slice(0,10)).titulo)}</h3>
+        <p>Artigo do dia, com demonstração sonora.</p></div><span class="arrow">›</span></button>
+      <button class="menu-item" id="home-videoaulas" style="--accent:#ff7a1a">
+        <div class="ico">${ICONES.video}</div>
+        <div style="flex:1"><h3>Videoaulas com o mascote</h3>
+        <p>Aula guiada cena a cena, com narração e exemplo tocado na hora.</p></div><span class="arrow">›</span></button>
+      <button class="menu-item" id="home-ferramentas" style="--accent:#2dd4bf">
+        <div class="ico">${ICONES.ferramentas}</div>
+        <div style="flex:1"><h3>Ferramentas do músico</h3>
+        <p>Metrônomo, afinador, transpositor, campo harmônico e piano.</p></div><span class="arrow">›</span></button>
+    </div>
     <h2>Caminhos de ouvido</h2>
     <p class="small" style="margin-bottom:12px">Cada estilo treina o ouvido do seu jeito:
     progressões, timbre, andamento e tonalidades típicas.</p>
@@ -254,6 +303,10 @@ function viewHome() {
     b.onclick = () => go('curso-didatico', { cursoId: b.dataset.curso }));
   document.getElementById('home-course').onclick = () => go('curso');
   document.getElementById('home-daily').onclick = () => go('diario');
+  document.getElementById('home-escola').onclick = () => go('escola');
+  document.getElementById('home-jornal').onclick = () => go('jornal');
+  document.getElementById('home-videoaulas').onclick = () => go('videoaulas');
+  document.getElementById('home-ferramentas').onclick = () => go('ferramentas');
   document.getElementById('home-profile').onclick = () =>
     go(ST.S().profile ? 'perfil' : 'diagnostico');
   const rev = document.getElementById('home-review');
@@ -414,12 +467,17 @@ function goExercise(type, params = {}) {
   else if (type === 'absoluto') go('absoluto');
   else if (type === 'ritmo') go('ritmo');
   else if (type === 'leitura') go('leitura');
+  else if (type === 'mic') go('mic');
+  else if (type === 'ditado-completo') go('ditado-completo');
+  else if (type === 'ritmo-leitura') go('ritmo-leitura');
+  else if (type === 'ferramentas') go('ferramentas', params);
+  else if (type === 'videoaulas') go('videoaulas');
   else go('exercicio', { type, ...params });
 }
 // Próxima aula não concluída na ordem dos cursos (caminho claro ao abrir)
 function proximaAula() {
-  for (const c of CU.CURSOS) {
-    const a = CU.aulasDoCurso(c).find(x => !ST.aulaConcluida(x.id));
+  for (const c of TODOS_CURSOS()) {
+    const a = aulasDe(c).find(x => !ST.aulaConcluida(x.id));
     if (a) return { curso: c, aula: a };
   }
   return null;
@@ -455,7 +513,7 @@ function cursoCard(c) {
     <span class="arrow">›</span></button>`;
 }
 function viewCursos() {
-  const todas = CU.CURSOS.flatMap(c => CU.aulasDoCurso(c).map(a => a.id));
+  const todas = TODOS_CURSOS().flatMap(c => aulasDe(c).map(a => a.id));
   const p = ST.progressoAulas(todas);
   const prox = proximaAula();
   app.innerHTML = `<div class="view">${header('aprender')}
@@ -479,7 +537,17 @@ function viewCursos() {
         <span class="arrow">›</span></button>`).join('')}
     </div>
     <h2>Cursos completos</h2>
-    <div class="grid">${CU.CURSOS.map(cursoCard).join('')}</div>
+    <div class="grid">${TODOS_CURSOS().map(cursoCard).join('')}</div>
+    <button class="menu-item" id="aprender-escola" style="margin-top:20px;--accent:#2dd4bf">
+      <div class="ico">${ICONES.escola}</div>
+      <div style="flex:1"><h3>Escola Completa: a trilha</h3>
+      <p>Ouvido, teoria, ritmo e leitura juntos, nível por nível — o caminho de quem quer ser músico completo, não só tirar cifra.</p></div>
+      <span class="arrow">›</span></button>
+    <button class="menu-item" id="aprender-videoaulas" style="--accent:#ff7a1a">
+      <div class="ico">${ICONES.video}</div>
+      <div style="flex:1"><h3>Videoaulas com o mascote</h3>
+      <p>${VA.VIDEOAULAS.length} aulas guiadas cena a cena: ele explica, toca o exemplo na hora e pergunta no fim.</p></div>
+      <span class="arrow">›</span></button>
     <button class="menu-item" id="aprender-musicas" style="margin-top:20px;--accent:#ff7a1a">
       <div class="ico">♪</div>
       <div style="flex:1"><h3>Biblioteca de músicas: fala os graus</h3>
@@ -509,11 +577,13 @@ function viewCursos() {
   app.querySelectorAll('[data-curso]').forEach(b =>
     b.onclick = () => go('curso-didatico', { cursoId: b.dataset.curso }));
   document.getElementById('aprender-musicas').onclick = () => go('musicas');
+  document.getElementById('aprender-escola').onclick = () => go('escola');
+  document.getElementById('aprender-videoaulas').onclick = () => go('videoaulas');
   document.getElementById('cursos-trilha').onclick = () => go('trilha');
   document.getElementById('cursos-treinar').onclick = () => go('treinar');
 }
 function viewCursoDidatico() {
-  const curso = CU.cursoDidaticoById(route.params.cursoId) || CU.CURSOS[0];
+  const curso = CU.cursoDidaticoById(route.params.cursoId) || CU2.cursoEscolaById(route.params.cursoId) || CU.CURSOS[0];
   const aulas = CU.aulasDoCurso(curso);
   const p = ST.progressoAulas(aulas.map(a => a.id));
   const proxima = aulas.find(a => !ST.aulaConcluida(a.id)) || aulas[0];
@@ -624,7 +694,7 @@ function quizDaAula(aula) {
   return null;
 }
 function viewAulaDidatica() {
-  const loc = CU.localizarAula(route.params.cursoId, route.params.aulaId)
+  const loc = localizarAulaGeral(route.params.cursoId, route.params.aulaId)
     || CU.localizarAula(CU.CURSOS[0].id, CU.aulasDoCurso(CU.CURSOS[0])[0].id);
   const { curso, aula, idx, total, anterior, proxima } = loc;
   const done = ST.aulaConcluida(aula.id);
@@ -796,7 +866,7 @@ function graficoEvolucao(s) {
 function viewProgresso() {
   const s = ST.S(), overall = ST.overallRate(), conf = ST.topConfusion();
   const weak = ST.weakest(), strong = ST.strongest();
-  const todas = CU.CURSOS.flatMap(c => CU.aulasDoCurso(c).map(a => a.id));
+  const todas = TODOS_CURSOS().flatMap(c => aulasDe(c).map(a => a.id));
   const p = ST.progressoAulas(todas);
   const ranking = ST.degreeRanking().sort((a, b) => a.n - b.n);
   const prox = proximaAula();
@@ -1252,6 +1322,10 @@ const EXERCISES = [
   { type:'dictation', ico:'✎', title:'Ditado melódico cantado', desc:'Ouve a frase e canta de volta nota por nota. O coração da formação auditiva clássica.' },
   { type:'sing', ico:'♪', title:'Canta a fundamental', desc:'Ouve o grau, canta a nota e o app mede tua afinação. Voz e ouvido treinam juntos.' },
   { type:'custom',       ico:'✎', title:'Modo personalizado', desc:'Monta tua progressão, escolhe tonalidade, graus e timbre.' },
+  { type:'mic',          ico:'◉', title:'Toca aí que eu digo', desc:'Microfone reconhece a nota e o acorde que tu tocar — e confere o grau pedido.' },
+  { type:'ditado-completo', ico:'✎', title:'Ditado melódico completo', desc:'Frase de 4 a 8 notas: monta nota por nota no teclado de graus.' },
+  { type:'ritmo-leitura', ico:'♩', title:'Leitura rítmica', desc:'Padrão com figuras e compasso: ouve, lê e bate de volta no tempo.' },
+  { type:'ferramentas',  ico:'⚙', title:'Ferramentas do músico', desc:'Metrônomo, afinador, transpositor de cifra, campo harmônico e piano.' },
 ];
 function viewTrain() {
   const conf = ST.topConfusion();
@@ -1264,7 +1338,7 @@ function viewTrain() {
       <p>Tu confundiu esses dois ${conf.count} vezes. Comparação direta em várias tonalidades.</p></div>
       <span class="arrow">›</span></button>` : ''}
     <button class="menu-item" id="train-ensaio" style="margin-bottom:14px;--accent:#ffb020">
-      <div class="ico">⛪</div>
+      <div class="ico">${ICONES.escola}</div>
       <div style="flex:1"><h3>Preparação pra ensaio e culto</h3>
       <p>Escolhe a tonalidade do culto: progressões assembleianas, subida de meio tom e tirar música de ouvido passo a passo.</p></div>
       <span class="arrow">›</span></button>
@@ -1297,6 +1371,7 @@ function viewTrain() {
     else if (b.dataset.ex === 'absoluto') go('absoluto');
     else if (b.dataset.ex === 'ritmo') go('ritmo');
     else if (b.dataset.ex === 'leitura') go('leitura');
+    else if (['mic','ditado-completo','ritmo-leitura','ferramentas'].includes(b.dataset.ex)) go(b.dataset.ex);
     else go('exercicio', { type: b.dataset.ex });
   });
 }
@@ -3836,7 +3911,7 @@ function viewProgressoes() {
 function viewDaily() {
   const s = ST.S();
   const nivel = PR.nivelDificuldade(s);
-  const plano = PR.planoDoDia(s, { cursos: CU.CURSOS, musicas: MU.MUSICAS });
+  const plano = PR.planoDoDia(s, { cursos: TODOS_CURSOS(), musicas: MU.MUSICAS });
   const totalMin = plano.reduce((a, b) => a + (b.minutos || 0), 0);
   const icones = { revisao:'↻', confusao:'◎', aula:'≡', musica:'♪', adaptativo:'◉', 'escuta-guiada':'♫' };
   const doneKey = 'harmonic-daily-' + new Date().toLocaleDateString('en-CA');
@@ -4343,3 +4418,884 @@ function rawChord(root, iv) {
 }
 
 render();
+
+// ---------- ESCOLA COMPLETA: microfone, ditado, ritmo, ferramentas,
+// trilha, jornal e videoaulas com mascote ----------
+
+const lsGet = (k, padrao) => { try { return JSON.parse(localStorage.getItem(k)) ?? padrao; } catch (_) { return padrao; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+
+// Microfone compartilhado (nota/acorde/afinador/toque o grau)
+function abrirMic(aoAnalisar) {
+  let stream = null, raf = null, vivo = true;
+  const parar = () => { vivo = false; if (raf) cancelAnimationFrame(raf);
+    if (stream) stream.getTracks().forEach(t => t.stop()); };
+  (async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch (_) { aoAnalisar(null); return; }
+    if (!vivo) { parar(); return; }
+    const ctx = A.ensureCtx();
+    const src = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser(); analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0.55;
+    src.connect(analyser);
+    const tempo = new Float32Array(analyser.fftSize);
+    const freqDb = new Float32Array(analyser.frequencyBinCount);
+    const tick = () => {
+      if (!vivo) return;
+      analyser.getFloatTimeDomainData(tempo);
+      analyser.getFloatFrequencyData(freqDb);
+      const mags = new Float32Array(freqDb.length);
+      for (let i = 0; i < freqDb.length; i++) mags[i] = Math.pow(10, freqDb[i] / 20);
+      aoAnalisar({ buf: tempo, mags, sampleRate: ctx.sampleRate, fftSize: analyser.fftSize });
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+  })();
+  const obs = new MutationObserver(() => {
+    if (!['mic', 'ferramentas'].includes(route.name)) { parar(); obs.disconnect(); }
+  });
+  obs.observe(app, { childList: true });
+  return parar;
+}
+
+function viewMic() {
+  let modo = route.params.modo || 'nota'; // nota | acorde | grau | afinador
+  let pararMic = null, alvo = null, keyAlvo = null, acertosGrau = 0, tentativasGrau = 0;
+  let ultimaLeitura = 0;
+  app.innerHTML = `<div class="view">${header('microfone')}
+    <h1>Toca aí que eu digo</h1>
+    <p style="margin:8px 0 16px">O microfone ouve teu instrumento ou tua voz e diz a nota,
+    o acorde — ou confere se tu tocou o grau pedido. Ambiente silencioso e um instrumento
+    de cada vez: com banda junto, ele se perde, e eu não vou fingir que não.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px" role="group" aria-label="Modo do microfone">
+      ${[['nota','Que nota é essa?'],['acorde','Que acorde é esse?'],['grau','Toque o grau'],['afinador','Afinador']]
+        .map(([m, l]) => `<button class="chip ${modo === m ? 'on' : ''}" data-modo="${m}" aria-pressed="${modo === m}">${l}</button>`).join('')}
+    </div>
+    <div class="card center" style="margin-top:18px;padding:28px 20px">
+      <div class="stat-label" id="mic-status">Microfone desligado</div>
+      <div class="timer-big" id="mic-leitura" style="min-height:1.2em">—</div>
+      <p class="small" id="mic-detalhe">Liga o microfone e toca uma nota firme, perto do aparelho.</p>
+      <div class="afinador" id="mic-afinador" style="display:${modo === 'afinador' || modo === 'nota' ? 'block' : 'none'}">
+        <div class="afinador-escala"><span class="afinador-centro"></span><span class="afinador-agulha"></span></div>
+        <div class="afinador-leitura" id="mic-cents">— cents</div>
+      </div>
+      <div id="mic-feedback" aria-live="polite"></div>
+      <button class="btn primary block" id="mic-ligar" style="margin-top:18px">Ligar o microfone</button>
+      ${modo === 'grau' ? '<button class="btn ghost block" id="mic-novo-grau" style="margin-top:10px">Pedir outro grau</button>' : ''}
+    </div>
+    <p class="tiny center" style="margin-top:14px" id="mic-placar"></p>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  app.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => go('mic', { modo: b.dataset.modo }));
+
+  const novoAlvo = () => {
+    keyAlvo = randomKey(); alvo = T.rand([1, 4, 5, 6, 2]);
+    $('mic-status').textContent = `Em ${keyAlvo.name}: toca o grau ${T.degreeInfo(alvo).roman} (${T.chordName(keyAlvo, alvo)})`;
+    $('mic-detalhe').textContent = 'Toca o acorde inteiro ou só a fundamental. Segura firme por um segundo.';
+    $('mic-feedback').innerHTML = '';
+  };
+  if (modo === 'grau') {
+    novoAlvo();
+    $('mic-novo-grau').onclick = novoAlvo;
+  }
+
+  $('mic-ligar').onclick = () => {
+    if (pararMic) { pararMic(); pararMic = null;
+      $('mic-ligar').textContent = 'Ligar o microfone';
+      $('mic-status').textContent = 'Microfone desligado'; return; }
+    A.ensureCtx();
+    $('mic-status').textContent = 'Pedindo permissão do microfone…';
+    let estavel = null, estavelDesde = 0, julgado = false;
+    pararMic = abrirMic(dados => {
+      if (!dados) { $('mic-status').textContent = 'Microfone não liberado';
+        $('mic-detalhe').textContent = 'Sem permissão não tem como ouvir. Libera o microfone nas configurações do navegador/app e tenta de novo.';
+        pararMic = null; $('mic-ligar').textContent = 'Ligar o microfone'; return; }
+      $('mic-ligar').textContent = 'Desligar o microfone';
+      const agora = Date.now();
+      if (agora - ultimaLeitura < 90) return; // ~11 leituras/s: estável e leve
+      ultimaLeitura = agora;
+      const hz = MIC.detectPitchMic(dados.buf, dados.sampleRate);
+      const nota = hz > 0 ? MIC.freqToNote(hz) : null;
+      if (modo === 'nota' || modo === 'afinador') {
+        if (!nota) { $('mic-leitura').textContent = '—';
+          $('mic-detalhe').textContent = 'Não ouvi altura clara. Nota firme, perto do microfone, sem ruído junto.';
+          return; }
+        $('mic-leitura').textContent = nota.nome + nota.oitava;
+        $('mic-status').textContent = `${hz.toFixed(1)} Hz`;
+        $('mic-cents').textContent = `${nota.cents > 0 ? '+' : ''}${nota.cents} cents ${Math.abs(nota.cents) <= 5 ? '· afinado' : nota.cents < 0 ? '· baixo' : '· alto'}`;
+        const af = $('mic-afinador');
+        af.style.setProperty('--afinador-pos', `${50 + nota.cents}%`);
+        af.className = 'afinador ' + (Math.abs(nota.cents) <= 5 ? 'afinado' : nota.cents < 0 ? 'baixo' : 'alto');
+        $('mic-detalhe').textContent = Math.abs(nota.cents) <= 5
+          ? 'No centro. É assim que a nota tem que soar.'
+          : `Aperta ou afrouxa até a agulha centrar: ${Math.abs(nota.cents)} cents ${nota.cents < 0 ? 'abaixo' : 'acima'} do ${nota.nome}.`;
+        return;
+      }
+      // acorde / grau: espectro -> chroma -> acorde
+      const chroma = MIC.chromaFromSpectrum(dados.mags, dados.sampleRate, dados.fftSize);
+      const acorde = MIC.detectChord(chroma);
+      if (!acorde) {
+        if (modo === 'acorde') { $('mic-leitura').textContent = '—';
+          $('mic-detalhe').textContent = 'Ainda não deu pra fechar um acorde. Toca as notas juntas, firme, sem abafar.'; }
+        estavel = null; return;
+      }
+      if (modo === 'acorde') {
+        $('mic-leitura').textContent = acorde.nome;
+        $('mic-status').textContent = `Confiança ${Math.round(acorde.confianca * 100)}%`;
+        $('mic-detalhe').textContent = acorde.alternativas.length > 1
+          ? `Também poderia ser ${acorde.alternativas.slice(1).map(a => a.nome).join(' ou ')} — inversão e nota dobrada confundem qualquer ouvido de máquina.`
+          : 'Leitura limpa.';
+        return;
+      }
+      // grau: exige ~700ms estável antes de julgar
+      const chave = acorde.root + ':' + acorde.qualidade;
+      if (chave !== estavel) { estavel = chave; estavelDesde = agora; julgado = false; return; }
+      if (julgado || agora - estavelDesde < 700) return;
+      julgado = true; tentativasGrau++;
+      const raizAlvo = ((T.degreeRoot(keyAlvo, alvo) % 12) + 12) % 12;
+      const notaSolta = nota && ((nota.midi % 12) + 12) % 12 === raizAlvo;
+      const hit = acorde.root === raizAlvo || notaSolta;
+      if (hit) acertosGrau++;
+      ST.recordAnswer({ degree: alvo, correct: hit, type: 'mic-grau' });
+      buzz(hit);
+      $('mic-leitura').textContent = acorde.nome;
+      $('mic-feedback').innerHTML = `<div class="feedback ${hit ? 'good' : 'bad'}">
+        <strong>${hit ? `Isso: ${T.degreeInfo(alvo).roman} em ${keyAlvo.name}.` : `Ouvi ${acorde.nome} — o pedido era ${T.degreeInfo(alvo).roman} (${T.chordName(keyAlvo, alvo)}) em ${keyAlvo.name}.`}</strong>
+        <p style="margin-top:6px">${esc(T.degreeInfo(alvo).feel)}</p></div>`;
+      $('mic-placar').textContent = `${acertosGrau} de ${tentativasGrau} graus certos pelo microfone.`;
+      setTimeout(() => { if (route.name === 'mic' && modo === 'grau') novoAlvo(); }, 2600);
+    });
+  };
+}
+
+// Ditado melódico completo (montar nota por nota)
+function viewDitadoCompleto() {
+  let nivel = route.params.nivel || 1, key = null, frase = null, resposta = [], corrigido = false;
+  app.innerHTML = `<div class="view">${header('ditado melódico')}
+    <h1>Ditado melódico completo</h1>
+    <p style="margin:8px 0 16px">A casa toca primeiro, depois uma frase de verdade.
+    Tu monta a frase nota por nota nos graus — pode ouvir de novo inteira ou por trecho.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px" role="group" aria-label="Nível do ditado">
+      ${[1,2,3,4,5].map(n => `<button class="chip ${nivel === n ? 'on' : ''}" data-nivel="${n}" aria-pressed="${nivel === n}">Nível ${n}</button>`).join('')}
+    </div>
+    <div class="card center" style="margin-top:18px;padding:26px 20px">
+      <div class="stat-label" id="dc-status">Pronto quando tu tiver</div>
+      <div class="seq" id="dc-slots" style="min-height:70px"></div>
+      <div id="dc-pauta"></div>
+      <div class="answers" id="dc-teclas" style="grid-template-columns:repeat(auto-fit,minmax(64px,1fr))"></div>
+      <div class="row" style="margin-top:14px;flex-wrap:wrap">
+        <button class="btn ghost small-btn" id="dc-apagar">Apagar última</button>
+        <button class="btn ghost small-btn" id="dc-trecho1">Ouvir 1ª metade</button>
+        <button class="btn ghost small-btn" id="dc-trecho2">Ouvir 2ª metade</button>
+      </div>
+      <div id="dc-feedback" aria-live="polite"></div>
+      <button class="btn primary block" id="dc-start" style="margin-top:18px">Ouvir a frase</button>
+      <button class="btn teal block" id="dc-corrigir" style="margin-top:10px" disabled>Corrigir meu ditado</button>
+    </div>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  const notaDoGrau = g => key.tonic + [0,2,4,5,7,9,11][g - 1] + 12;
+  app.querySelectorAll('[data-nivel]').forEach(b => b.onclick = () =>
+    go('ditado-completo', { nivel: Number(b.dataset.nivel) }));
+  function renderSlots(resultado) {
+    if (!frase) { $('dc-slots').innerHTML = ''; return; }
+    $('dc-slots').innerHTML = frase.graus.map((g, i) => {
+      const r = resposta[i];
+      const cor = resultado ? (resultado.porPosicao[i] ? 'var(--good)' : 'var(--bad)') : '';
+      return `<div class="slot ${r ? 'filled' : ''}" ${cor ? `style="border-color:${cor}"` : ''}>
+        ${resultado ? T.degreeInfo(g).roman : (r ? T.degreeInfo(r).roman : '?')}
+        <small>${resultado ? (resultado.porPosicao[i] ? 'certo' : 'tu pôs ' + (r ? T.degreeInfo(r).roman : '—')) : 'nota ' + (i + 1)}</small></div>`;
+    }).join('');
+    $('dc-teclas').innerHTML = (frase.pool || [1,2,3,4,5,6,7]).map(g =>
+      `<button class="answer" data-grau="${g}" ${corrigido ? 'disabled' : ''}>
+        <span class="big" style="font-size:1.05rem">${T.degreeInfo(g).roman}</span>
+        <span class="sub">${SOLFEGE[g]}</span></button>`).join('');
+    $('dc-teclas').querySelectorAll('[data-grau]').forEach(b => b.onclick = () => {
+      if (resposta.length >= frase.graus.length) return;
+      const g = Number(b.dataset.grau);
+      resposta.push(g);
+      A.ensureCtx(); A.playNote(notaDoGrau(g), { instrument: 'piano', dur: 0.9 });
+      $('dc-corrigir').disabled = resposta.length < frase.graus.length;
+      renderSlots();
+    });
+  }
+  async function tocarFrase(graus, comAncora) {
+    A.ensureCtx(); stopAudio();
+    if (comAncora) {
+      currentSeq = A.playSequence([1,4,5,1].map(d => T.chordFor(key, d)),
+        { bpm: 96, beatsPerChord: 2, instrument: 'piano', bass: true });
+      await currentSeq.promise;
+    }
+    graus.forEach((g, i) => A.playNote(notaDoGrau(g),
+      { instrument: 'piano', when: A.now() + 0.05 + i * (60 / frase.bpm), dur: 1.1 }));
+    await sleep(graus.length * (60 / frase.bpm) * 1000 + 500);
+  }
+  $('dc-start').onclick = async () => {
+    if (!frase || corrigido) {
+      key = randomKey(); frase = ESC.gerarDitado({ nivel });
+      resposta = []; corrigido = false;
+      $('dc-feedback').innerHTML = ''; $('dc-pauta').innerHTML = '';
+      $('dc-corrigir').disabled = true;
+      $('dc-start').textContent = 'Ouvir a frase de novo';
+    }
+    $('dc-status').textContent = `Frase de ${frase.graus.length} notas em ${key.name} · nível ${nivel}`;
+    renderSlots();
+    await tocarFrase(frase.graus, true);
+    $('dc-status').textContent = 'Agora monta a frase nos graus, na ordem.';
+  };
+  $('dc-trecho1').onclick = () => frase && tocarFrase(ESC.trecho(frase.graus, 0, Math.ceil(frase.graus.length / 2)), false);
+  $('dc-trecho2').onclick = () => frase && tocarFrase(ESC.trecho(frase.graus, Math.floor(frase.graus.length / 2), frase.graus.length), false);
+  $('dc-apagar').onclick = () => { resposta.pop(); $('dc-corrigir').disabled = true; renderSlots(); };
+  $('dc-corrigir').onclick = () => {
+    const r = ESC.corrigirDitado(frase.graus, resposta);
+    corrigido = true;
+    ST.recordSession({ type: 'Ditado completo', seconds: 60, correct: r.acertos, total: r.total });
+    buzz(r.pct >= 70);
+    renderSlots(r);
+    $('dc-pauta').innerHTML = `<div style="margin:14px 0">${ESC.pautaSVG(frase.graus.map(notaDoGrau), { clave: 'sol' })}</div>
+      <p class="tiny">A frase na pauta: ${frase.graus.map(g => T.degreeInfo(g).roman).join(' – ')} em ${key.name}.</p>`;
+    $('dc-feedback').innerHTML = `<div class="feedback ${r.pct >= 70 ? 'good' : 'bad'}">
+      <strong>${r.acertos} de ${r.total} notas no lugar (${r.pct}%).</strong>
+      <p style="margin-top:6px">${esc(r.feedback)}</p></div>`;
+    $('dc-start').textContent = 'Nova frase';
+    $('dc-corrigir').disabled = true;
+  };
+}
+
+// Leitura rítmica: padrão com figuras, bater de volta com metrônomo
+function viewRitmoLeitura() {
+  let nivel = route.params.nivel || 1, padrao = null, toques = [], aceitando = false, inicioMs = 0;
+  app.innerHTML = `<div class="view">${header('leitura rítmica')}
+    <h1>Leitura rítmica</h1>
+    <p style="margin:8px 0 16px">O padrão aparece escrito e toca com contagem.
+    Depois tu bate de volta no tambor, junto com o metrônomo — o app mede teu tempo batida a batida.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px" role="group" aria-label="Nível de ritmo">
+      ${[1,2,3,4,5].map(n => `<button class="chip ${nivel === n ? 'on' : ''}" data-nivel="${n}" aria-pressed="${nivel === n}">Nível ${n}</button>`).join('')}
+    </div>
+    <div class="card center" style="margin-top:18px;padding:26px 20px">
+      <div class="stat-label" id="rl-status">Pronto quando tu tiver</div>
+      <div class="seq" id="rl-slots" style="min-height:64px"></div>
+      <p class="small" id="rl-figuras"></p>
+      <div class="metronomo-pulso" id="rl-pulso" aria-hidden="true"><span class="pulso-ponto"></span></div>
+      <button class="play-orb" id="rl-pad" aria-label="Bater" style="width:140px;height:140px;font-size:1.1rem">Bater</button>
+      <div id="rl-feedback" aria-live="polite"></div>
+      <button class="btn primary block" id="rl-start" style="margin-top:16px">Ouvir o padrão</button>
+    </div>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  app.querySelectorAll('[data-nivel]').forEach(b => b.onclick = () =>
+    go('ritmo-leitura', { nivel: Number(b.dataset.nivel) }));
+  const clique = (quando, forte) => A.playNote(forte ? 96 : 84,
+    { instrument: 'piano', when: A.now() + quando, dur: 0.16, gain: 1.15 });
+  function renderPadrao() {
+    const totalSlots = Math.round(padrao.duracaoBeats * padrao.subdivisao);
+    $('rl-slots').innerHTML = Array.from({ length: totalSlots }, (_, i) => {
+      const beat = i / padrao.subdivisao;
+      const tem = padrao.tempos.some(t => Math.abs(t - beat) < 0.01);
+      return `<div class="slot" style="min-width:36px;padding:12px 2px;font-size:1rem;
+        ${tem ? 'border-style:solid;border-color:var(--orange);color:var(--orange2)' : ''}">
+        ${tem ? '●' : '·'}<small>${Number.isInteger(beat) ? Math.floor(beat) + 1 : ''}</small></div>`;
+    }).join('');
+    $('rl-figuras').textContent = `${padrao.compasso} · ${padrao.bpm} bpm · figuras: ${ESC.figurasPadrao(padrao).join(', ')}`;
+  }
+  $('rl-start').onclick = async () => {
+    A.ensureCtx(); stopAudio();
+    padrao = ESC.gerarPadraoRitmo({ nivel }); toques = []; aceitando = false;
+    $('rl-feedback').innerHTML = '';
+    renderPadrao();
+    const beatMs = 60000 / padrao.bpm;
+    const beatsCompasso = ESC.BEATS_COMPASSO[padrao.compasso] || 4;
+    $('rl-status').textContent = 'Contagem… ouve o padrão';
+    $('rl-start').disabled = true;
+    for (let i = 0; i < beatsCompasso; i++) clique(i * beatMs / 1000, i === 0);
+    const t0 = beatsCompasso * beatMs / 1000;
+    padrao.tempos.forEach(t => clique(t0 + t * beatMs / 1000, t === 0));
+    await sleep((t0 + padrao.duracaoBeats * beatMs / 1000) * 1000 + 400);
+    // tua vez: contagem de novo e o relógio começa no tempo 1
+    $('rl-status').textContent = 'Contagem… prepara pra bater';
+    for (let i = 0; i < beatsCompasso; i++) {
+      clique(i * beatMs / 1000, i === 0);
+      setTimeout(() => { const p = $('rl-pulso');
+        p.classList.add('batida'); if (i === 0) p.classList.add('acentuada');
+        setTimeout(() => p.classList.remove('batida', 'acentuada'), 140); }, i * beatMs);
+    }
+    await sleep(beatsCompasso * beatMs);
+    inicioMs = Date.now(); aceitando = true;
+    $('rl-status').textContent = `Bate as ${padrao.tempos.length} batidas no lugar`;
+    setTimeout(() => { if (aceitando) julgar(); },
+      padrao.duracaoBeats * beatMs + 900);
+  };
+  $('rl-pad').onclick = () => {
+    A.ensureCtx(); clique(0, toques.length === 0);
+    if (!aceitando) return;
+    toques.push(Date.now() - inicioMs);
+    if (toques.length >= padrao.tempos.length + 2) julgar();
+  };
+  function julgar() {
+    if (!aceitando) return;
+    aceitando = false;
+    $('rl-start').disabled = false;
+    $('rl-start').textContent = 'Próximo padrão';
+    const r = ESC.corrigirRitmo(padrao.tempos, toques, padrao.bpm, 140, { offsetMs: 0 });
+    ST.recordSession({ type: 'Leitura rítmica', seconds: 45, correct: r.acertos, total: r.total });
+    buzz(r.pct >= 70);
+    $('rl-status').textContent = `${r.acertos} de ${r.total} batidas no tempo`;
+    $('rl-feedback').innerHTML = `<div class="feedback ${r.pct >= 70 ? 'good' : 'bad'}">
+      <strong>${r.pct >= 70 ? 'Tempo firme.' : 'Ainda atravessando — normal no começo.'}</strong>
+      <p style="margin-top:6px">${esc(r.feedback)}</p>
+      <p class="tiny" style="margin-top:6px">Desvios: ${r.porBatida.map(b => b.erroMs == null ? 'faltou' : Math.round(b.erroMs) + 'ms').join(' · ')}</p></div>`;
+  }
+}
+
+// Ferramentas do músico
+function viewFerramentas() {
+  const aba = route.params.ferramenta || 'metronomo';
+  app.innerHTML = `<div class="view">${header('ferramentas')}
+    <h1>Ferramentas do músico</h1>
+    <p style="margin:8px 0 16px">O que tu precisa no ensaio, sem sair do app.</p>
+    <div class="ferramenta-grade" role="group" aria-label="Ferramentas">
+      ${[['metronomo','Metrônomo','Andamento, compasso e subdivisão'],
+         ['afinador','Afinador','Cromático, com cents'],
+         ['tom','Tom de referência','Nota pra afinar de ouvido'],
+         ['transpositor','Transpositor de cifra','Cola a cifra, muda o tom'],
+         ['campo','Campo harmônico','Toca cada grau do tom'],
+         ['piano','Piano','Teclado tocável']]
+        .map(([id, nome, desc]) => `<button class="ferramenta-item ${aba === id ? 'on' : ''}" data-ferr="${id}" aria-pressed="${aba === id}">
+          <strong>${nome}</strong><span>${desc}</span></button>`).join('')}
+    </div>
+    <div id="ferr-corpo" style="margin-top:20px"></div>
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-ferr]').forEach(b => b.onclick = () =>
+    go('ferramentas', { ferramenta: b.dataset.ferr }));
+  const corpo = document.getElementById('ferr-corpo');
+  if (aba === 'metronomo') ferrMetronomo(corpo);
+  else if (aba === 'afinador') corpo.innerHTML = `<div class="card center" style="padding:28px 20px">
+    <p>Abre o afinador cromático no microfone: nota, Hz e desvio em cents.</p>
+    <button class="btn primary" id="ferr-afinador" style="margin-top:14px">Abrir afinador</button></div>`;
+  else if (aba === 'tom') ferrTom(corpo);
+  else if (aba === 'transpositor') ferrTranspositor(corpo);
+  else if (aba === 'campo') ferrCampo(corpo);
+  else if (aba === 'piano') ferrPiano(corpo);
+  const af = document.getElementById('ferr-afinador');
+  if (af) af.onclick = () => go('mic', { modo: 'afinador' });
+}
+function ferrMetronomo(corpo) {
+  let bpm = 80, compasso = '4/4', subdiv = 1, tocando = false, timer = null, passo = 0;
+  corpo.innerHTML = `<div class="card center" style="padding:26px 20px">
+    <div class="metronomo-pulso" id="met-pulso" aria-hidden="true"><span class="pulso-ponto"></span></div>
+    <div class="timer-big" id="met-bpm">80</div>
+    <p class="small">bpm · <span id="met-nome">andante</span></p>
+    <input type="range" id="met-slider" min="30" max="240" value="80" style="width:100%;margin:16px 0" aria-label="Andamento em bpm">
+    <div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px">
+      ${['2/4','3/4','4/4','6/8'].map(c => `<button class="chip ${c === compasso ? 'on' : ''}" data-comp="${c}">${c}</button>`).join('')}
+    </div>
+    <div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px">
+      ${[[1,'sem subdivisão'],[2,'colcheias'],[3,'tercinas'],[4,'semicolcheias']]
+        .map(([n, l]) => `<button class="chip ${n === subdiv ? 'on' : ''}" data-sub="${n}">${l}</button>`).join('')}
+    </div>
+    <button class="btn primary block" id="met-play" style="margin-top:18px">Ligar metrônomo</button>
+    <button class="btn ghost block" id="met-tap" style="margin-top:10px">Tap tempo: bate aqui no andamento</button>
+  </div>`;
+  const $ = id => document.getElementById(id);
+  const nomeBpm = b => b < 60 ? 'largo' : b < 76 ? 'adagio' : b < 108 ? 'andante' : b < 132 ? 'moderato' : b < 168 ? 'allegro' : 'presto';
+  const atualiza = () => { $('met-bpm').textContent = bpm; $('met-nome').textContent = nomeBpm(bpm);
+    $('met-slider').value = bpm; if (tocando) reinicia(); };
+  $('met-slider').oninput = e => { bpm = ESC.bpmValido(Number(e.target.value)); atualiza(); };
+  corpo.querySelectorAll('[data-comp]').forEach(b => b.onclick = () => {
+    compasso = b.dataset.comp;
+    corpo.querySelectorAll('[data-comp]').forEach(x => x.classList.toggle('on', x === b));
+    if (tocando) reinicia();
+  });
+  corpo.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => {
+    subdiv = Number(b.dataset.sub);
+    corpo.querySelectorAll('[data-sub]').forEach(x => x.classList.toggle('on', x === b));
+    if (tocando) reinicia();
+  });
+  function reinicia() {
+    clearInterval(timer); passo = 0;
+    const beats = ESC.BEATS_COMPASSO[compasso] || 4;
+    const totalPassos = beats * subdiv;
+    const intervalo = 60000 / bpm / subdiv;
+    const bater = () => {
+      const tempo = Math.floor(passo / subdiv);
+      const ehSub = passo % subdiv !== 0;
+      A.playNote(tempo === 0 && !ehSub ? 96 : ehSub ? 76 : 84,
+        { instrument: 'piano', dur: 0.14, gain: ehSub ? 0.55 : 1.1 });
+      const p = $('met-pulso');
+      if (p) { p.classList.toggle('batida', !ehSub);
+        p.classList.toggle('acentuada', tempo === 0 && !ehSub); }
+      passo = (passo + 1) % totalPassos;
+    };
+    bater();
+    timer = setInterval(bater, intervalo);
+  }
+  $('met-play').onclick = () => {
+    A.ensureCtx(); tocando = !tocando;
+    $('met-play').textContent = tocando ? 'Desligar metrônomo' : 'Ligar metrônomo';
+    if (tocando) reinicia(); else { clearInterval(timer);
+      const p = $('met-pulso'); if (p) p.classList.remove('batida', 'acentuada'); }
+  };
+  let taps = [];
+  $('met-tap').onclick = () => {
+    const agora = Date.now();
+    taps = taps.filter(t => agora - t < 2500); taps.push(agora);
+    if (taps.length >= 3) {
+      const intervalos = taps.slice(1).map((t, i) => t - taps[i]);
+      bpm = ESC.bpmValido(Math.round(60000 / (intervalos.reduce((a, b) => a + b, 0) / intervalos.length)));
+      atualiza();
+    }
+  };
+  const obs = new MutationObserver(() => {
+    if (route.name !== 'ferramentas') { clearInterval(timer); obs.disconnect(); }
+  });
+  obs.observe(app, { childList: true });
+}
+function ferrTom(corpo) {
+  corpo.innerHTML = `<div class="card" style="padding:24px 20px">
+    <p class="small" style="margin-bottom:14px">Toca a nota de referência e afina teu instrumento contra ela, de ouvido.</p>
+    <div class="answers" style="grid-template-columns:repeat(auto-fit,minmax(64px,1fr))">
+      ${T.NOTE_SHORT.map((n, pc) => `<button class="answer" data-pc="${pc}">
+        <span class="big" style="font-size:1rem">${n}</span><span class="sub">${T.NOTE_NAMES[pc]}</span></button>`).join('')}
+    </div></div>`;
+  corpo.querySelectorAll('[data-pc]').forEach(b => b.onclick = () => {
+    A.ensureCtx(); stopAudio();
+    A.playNote(60 + Number(b.dataset.pc), { instrument: 'organ', dur: 3.2, gain: 1.05 });
+  });
+}
+function ferrTranspositor(corpo) {
+  corpo.innerHTML = `<div class="card" style="padding:24px 20px">
+    <label class="stat-label" for="trans-entrada">Cola a cifra aqui</label>
+    <textarea id="trans-entrada" rows="6" style="width:100%;margin-top:10px;font-family:monospace"
+      placeholder="C        G/B      Am&#10;Santo, santo, santo é o Senhor&#10;F        C/E      G"></textarea>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px;align-items:center">
+      <span class="small">Transpor:</span>
+      ${[-2,-1,1,2].map(n => `<button class="chip" data-semi="${n}">${n > 0 ? '+' : ''}${n} semitom${Math.abs(n) > 1 ? 's' : ''}</button>`).join('')}
+      <label class="small"><input type="checkbox" id="trans-bemol"> preferir bemol</label>
+    </div>
+    <label class="stat-label" for="trans-saida" style="margin-top:16px;display:block">Resultado</label>
+    <textarea id="trans-saida" rows="6" readonly style="width:100%;margin-top:10px;font-family:monospace"></textarea>
+    <p class="tiny" style="margin-top:10px">Só token que é acorde válido transpõe; a letra fica intacta.
+    Acorde solto "A" sempre transpõe (é Lá) — se era artigo da letra, confere no resultado.</p>
+  </div>`;
+  const entrada = document.getElementById('trans-entrada');
+  const saida = document.getElementById('trans-saida');
+  let semi = 0;
+  const atualiza = () => { saida.value = ESC.transporCifra(entrada.value, semi,
+    { preferirBemol: document.getElementById('trans-bemol').checked }); };
+  entrada.oninput = atualiza;
+  document.getElementById('trans-bemol').onchange = atualiza;
+  corpo.querySelectorAll('[data-semi]').forEach(b => b.onclick = () => {
+    semi += Number(b.dataset.semi); atualiza();
+    toast(`Transposto ${semi > 0 ? '+' : ''}${semi} semitons no total`);
+  });
+}
+function ferrCampo(corpo) {
+  let tonica = 0, modo = 'maior';
+  const render = () => {
+    const campo = ESC.campoHarmonico(tonica, modo);
+    corpo.innerHTML = `<div class="card" style="padding:24px 20px">
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        ${T.NOTE_SHORT.map((n, pc) => `<button class="chip ${pc === tonica ? 'on' : ''}" data-tonica="${pc}">${n}</button>`).join('')}
+      </div>
+      <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">
+        <button class="chip ${modo === 'maior' ? 'on' : ''}" data-modo-campo="maior">Maior</button>
+        <button class="chip ${modo === 'menor' ? 'on' : ''}" data-modo-campo="menor">Menor (V maior)</button>
+      </div>
+      <div class="answers" style="grid-template-columns:repeat(auto-fit,minmax(96px,1fr))">
+        ${campo.map(g => `<button class="answer" data-grau-campo="${g.grau}">
+          <span class="big" style="font-size:1rem">${esc(g.romano)}</span>
+          <span class="sub">${esc(g.acorde)} · ${esc(g.funcao)}</span></button>`).join('')}
+      </div>
+      <button class="btn primary block" id="campo-volta" style="margin-top:16px">Ouvir a volta I–vi–IV–V neste tom</button>
+    </div>`;
+    corpo.querySelectorAll('[data-tonica]').forEach(b => b.onclick = () => { tonica = Number(b.dataset.tonica); render(); });
+    corpo.querySelectorAll('[data-modo-campo]').forEach(b => b.onclick = () => { modo = b.dataset.modoCampo; render(); });
+    const tocarGrau = grau => {
+      const g = campo[grau - 1];
+      const notas = g.notasPc.map((pc, i) => 60 + ((pc - tonica + 12) % 12) + (i > 0 && pc < g.notasPc[0] ? 0 : 0));
+      A.ensureCtx(); stopAudio();
+      A.playChord({ notes: notas.map(n => n + (tonica > 6 ? -12 : 0)), bass: 48 + tonica },
+        { instrument: settings().instrument, dur: 2.4 });
+    };
+    corpo.querySelectorAll('[data-grau-campo]').forEach(b => b.onclick = () =>
+      tocarGrau(Number(b.dataset.grauCampo)));
+    document.getElementById('campo-volta').onclick = () => {
+      A.ensureCtx(); stopAudio();
+      const graus = modo === 'maior' ? [1, 6, 4, 5] : [1, 6, 3, 7];
+      const chords = graus.map(gr => {
+        const g = campo[gr - 1];
+        return { notes: g.notasPc.map(pc => 60 + ((pc - tonica + 12) % 12)), bass: 48 + g.rootPc };
+      });
+      currentSeq = A.playSequence(chords, { bpm: 76, beatsPerChord: 4,
+        instrument: settings().instrument, bass: true });
+    };
+  };
+  render();
+}
+function ferrPiano(corpo) {
+  const inicio = 60, fim = 84; // Dó4 a Dó6
+  const ehPreta = m => [1,3,6,8,10].includes(m % 12);
+  corpo.innerHTML = `<div class="card" style="padding:24px 16px">
+    <p class="small" style="margin-bottom:14px">Duas oitavas pra tirar melodia e conferir acorde. Toca na tela.</p>
+    <div class="piano" role="group" aria-label="Piano de duas oitavas">
+      ${Array.from({ length: fim - inicio + 1 }, (_, i) => inicio + i).map(m =>
+        `<button class="${ehPreta(m) ? 'tecla-preta' : 'tecla-branca'}" data-midi="${m}"
+          aria-label="${T.midiName(m)}">${m % 12 === 0 ? `<span>${T.midiShort(m)}</span>` : ''}</button>`).join('')}
+    </div></div>`;
+  corpo.querySelectorAll('[data-midi]').forEach(b => b.onclick = () => {
+    A.ensureCtx();
+    A.playNote(Number(b.dataset.midi), { instrument: 'piano', dur: 1.6 });
+    b.classList.add('ativa'); setTimeout(() => b.classList.remove('ativa'), 220);
+  });
+}
+
+// Trilha Escola Completa
+const AULA_TRILHA_MAPA = {
+  'leitura-pauta': 'leitura-clave-sol', 'leitura-claves': 'leitura-clave-fa',
+  'leitura-ritmo': 'leitura-figuras-pausas', 'harmonia-graus': 'fund-escala-graus',
+  'harmonia-campo-maior': 'campo-maior-setimas', 'harmonia-campo-menor': 'campo-menor-completo',
+  'harmonia-cadencias': 'func-tres', 'cifras-basico': 'cifras-ler-cifra',
+  'cifras-transposicao': 'cifras-transpor-capotraste', 'cifras-campo': 'cifras-graus-culto',
+};
+function cursoDaAula(aulaId) {
+  for (const c of TODOS_CURSOS())
+    if (aulasDe(c).some(a => a.id === aulaId)) return c.id;
+  return null;
+}
+function viewEscola() {
+  const feitas = new Set(lsGet('harmonic-trilha', []));
+  const totalEtapas = ESC.TRILHA_ESCOLA.reduce((n, nv) => n + nv.etapas.length, 0);
+  app.innerHTML = `<div class="view">${header('escola completa')}
+    <h1>Escola Completa</h1>
+    <p style="margin:8px 0 6px">O caminho de quem quer ser músico de verdade: ouvido, teoria,
+    ritmo e leitura andando juntos, nível por nível. Marca a etapa quando fizer — sem pressa,
+    sem pular fundamento.</p>
+    <p class="small" style="margin-bottom:18px">${feitas.size} de ${totalEtapas} etapas feitas.</p>
+    ${ESC.TRILHA_ESCOLA.map(nv => `
+      <h2>Nível ${nv.nivel} · ${esc(nv.titulo)}</h2>
+      <p class="small" style="margin-bottom:10px">${esc(nv.desc)}</p>
+      <div class="grid">
+      ${nv.etapas.map((et, i) => {
+        const id = `${nv.nivel}-${i}`;
+        return `<div class="menu-item" style="--accent:#2dd4bf">
+          <button class="chip ${feitas.has(id) ? 'on' : ''}" data-feita="${id}"
+            aria-pressed="${feitas.has(id)}" aria-label="Marcar etapa feita">${feitas.has(id) ? 'feita' : 'marcar'}</button>
+          <div style="flex:1"><h3>${esc(et.label)}</h3>
+          <p>${et.tipo === 'aula' ? 'Aula' : et.tipo === 'ferramenta' ? 'Ferramenta' : 'Exercício'}</p></div>
+          <button class="btn ghost small-btn" data-etapa="${nv.nivel}:${i}">Abrir</button>
+        </div>`;
+      }).join('')}
+      </div>`).join('')}
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-feita]').forEach(b => b.onclick = () => {
+    const id = b.dataset.feita;
+    feitas.has(id) ? feitas.delete(id) : feitas.add(id);
+    lsSet('harmonic-trilha', [...feitas]); render();
+  });
+  app.querySelectorAll('[data-etapa]').forEach(b => b.onclick = () => {
+    const [nivel, idx] = b.dataset.etapa.split(':').map(Number);
+    const et = ESC.TRILHA_ESCOLA.find(n => n.nivel === nivel).etapas[idx];
+    if (et.tipo === 'aula') {
+      const aulaId = AULA_TRILHA_MAPA[et.ref] || et.ref;
+      const cursoId = cursoDaAula(aulaId);
+      if (cursoId) go('aula', { cursoId, aulaId });
+      else go('cursos');
+    } else if (et.tipo === 'ferramenta') go('ferramentas');
+    else goExercise(et.ref);
+  });
+}
+
+// Jornal
+function jornalEstado() {
+  return lsGet('harmonic-jornal', { favoritos: [], lidos: [] });
+}
+function viewJornal() {
+  const termo = route.params.termo || '', tema = route.params.tema || 'todos';
+  const estado = jornalEstado();
+  const doDia = JR.artigoDoDia(new Date().toISOString().slice(0, 10));
+  const lista = JR.buscarArtigos(termo, tema);
+  const temaLabel = id => (JR.TEMAS_JORNAL.find(t => t.id === id) || {}).label || id;
+  app.innerHTML = `<div class="view">${header('jornal')}
+    <h1>Jornal</h1>
+    <p style="margin:8px 0 16px">Curiosidade de música com demonstração sonora:
+    o que é harmonia negativa, por que o V puxa pra casa, por que subir meio tom emociona.</p>
+    <button class="menu-item" data-artigo="${doDia.id}" style="--accent:#ff7a1a;margin-bottom:18px">
+      <div class="ico">${ICONES.jornal}</div>
+      <div style="flex:1"><h3>Artigo do dia: ${esc(doDia.titulo)}</h3>
+      <p>${esc(doDia.resumo)}</p></div><span class="arrow">›</span></button>
+    <input type="search" id="jornal-busca" value="${esc(termo)}" placeholder="Buscar no jornal…"
+      aria-label="Buscar artigos" style="width:100%;margin-bottom:12px">
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:16px" role="group" aria-label="Filtrar por tema">
+      ${JR.TEMAS_JORNAL.map(t => `<button class="chip ${tema === t.id ? 'on' : ''}" data-tema="${t.id}" aria-pressed="${tema === t.id}">${esc(t.label)}</button>`).join('')}
+      <button class="chip ${tema === 'favoritos' ? 'on' : ''}" data-tema="favoritos" aria-pressed="${tema === 'favoritos'}">Favoritos</button>
+    </div>
+    <div class="grid">
+      ${(tema === 'favoritos' ? lista.filter(a => estado.favoritos.includes(a.id)) : lista).map(a => `
+        <button class="menu-item" data-artigo="${a.id}" style="--accent:#2dd4bf">
+          <div style="flex:1"><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p>
+          <p class="tiny" style="margin-top:5px">${esc(temaLabel(a.tema))}${estado.lidos.includes(a.id) ? ' · lido' : ''}${estado.favoritos.includes(a.id) ? ' · favorito' : ''}</p></div>
+          <span class="arrow">›</span></button>`).join('')
+        || '<div class="empty-state"><h3>Nada por aqui</h3><p>Troca a busca ou o tema.</p></div>'}
+    </div>
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-artigo]').forEach(b => b.onclick = () =>
+    go('artigo', { id: b.dataset.artigo }));
+  app.querySelectorAll('[data-tema]').forEach(b => b.onclick = () =>
+    go('jornal', { tema: b.dataset.tema, termo }));
+  let buscaTimer = null;
+  document.getElementById('jornal-busca').oninput = e => {
+    clearTimeout(buscaTimer);
+    buscaTimer = setTimeout(() => go('jornal', { tema, termo: e.target.value }), 450);
+  };
+}
+function viewArtigo() {
+  const artigo = JR.ARTIGOS.find(a => a.id === route.params.id) || JR.ARTIGOS[0];
+  const estado = jornalEstado();
+  if (!estado.lidos.includes(artigo.id)) { estado.lidos.push(artigo.id); lsSet('harmonic-jornal', estado); }
+  const fav = estado.favoritos.includes(artigo.id);
+  const demoBtn = (rotulo, ex, id) => ex ? `<button class="btn teal small-btn" id="${id}">Ouvir: ${esc(rotulo)}</button>` : '';
+  app.innerHTML = `<div class="view">${header('jornal')}
+    <button class="btn ghost small-btn" id="artigo-voltar">‹ Jornal</button>
+    <article class="jornal-artigo" style="margin-top:18px">
+      <p class="jornal-meta">${esc((JR.TEMAS_JORNAL.find(t => t.id === artigo.tema) || {}).label || artigo.tema)}</p>
+      <h1>${esc(artigo.titulo)}</h1>
+      <p class="jornal-lead">${esc(artigo.resumo)}</p>
+      ${artigo.corpo.map(par => `<p>${esc(par)}</p>`).join('')}
+    </article>
+    ${artigo.demo || artigo.demoAB ? `<div class="card" style="margin-top:20px">
+      <h3>Ouve a demonstração</h3>
+      ${artigo.demo ? `<p class="small" style="margin:6px 0 12px">${esc(artigo.demo.descricao || artigo.demo.titulo || '')}</p>
+        ${demoBtn(artigo.demo.titulo || 'demonstração', artigo.demo, 'artigo-demo')}` : ''}
+      ${artigo.demoAB ? `<p class="small" style="margin:6px 0 12px">Compara os dois lados:</p>
+        <div class="row" style="flex-wrap:wrap;gap:10px">
+          ${demoBtn(artigo.demoAB.rotuloA || 'A', artigo.demoAB.a, 'artigo-demo-a')}
+          ${demoBtn(artigo.demoAB.rotuloB || 'B', artigo.demoAB.b, 'artigo-demo-b')}
+        </div>` : ''}
+    </div>` : ''}
+    <div class="row" style="margin-top:18px;flex-wrap:wrap;gap:10px">
+      <button class="btn ghost" id="artigo-fav" aria-pressed="${fav}">${fav ? 'Favoritado' : 'Favoritar'}</button>
+      ${artigo.treinar ? `<button class="btn primary" id="artigo-treinar">Treinar isso: ${esc(artigo.treinar.label)}</button>` : ''}
+    </div>
+  </div>`;
+  bindHeader();
+  document.getElementById('artigo-voltar').onclick = () => go('jornal');
+  document.getElementById('artigo-fav').onclick = () => {
+    const e2 = jornalEstado();
+    e2.favoritos = e2.favoritos.includes(artigo.id)
+      ? e2.favoritos.filter(x => x !== artigo.id) : [...e2.favoritos, artigo.id];
+    lsSet('harmonic-jornal', e2); render();
+  };
+  const treinar = document.getElementById('artigo-treinar');
+  if (treinar) treinar.onclick = () => goExercise(artigo.treinar.type);
+  const ligaDemo = (id, ex) => { const b = document.getElementById(id);
+    if (b && ex) b.onclick = () => playExemploAula(ex); };
+  ligaDemo('artigo-demo', artigo.demo);
+  if (artigo.demoAB) { ligaDemo('artigo-demo-a', artigo.demoAB.a); ligaDemo('artigo-demo-b', artigo.demoAB.b); }
+}
+
+// Videoaulas com o Tom: curtas (videoaulas.js) + longas em capítulos
+// (videoaulas-longas-a/b.js). Pra adicionar aula longa nova: cria o objeto
+// no mesmo formato {id,titulo,desc,duracaoMin,capitulos:[{titulo,cenas}],
+// verificacao} num dos arquivos de longas (ou novo arquivo + import aqui e
+// namespace no bundle) — o player achata capítulos em cenas sozinho.
+const TODAS_VIDEOAULAS = () => [...VA.VIDEOAULAS, ...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B];
+function cenasDaAula(aula) {
+  if (aula.cenas) return aula.cenas.map(c => ({ ...c, capitulo: null }));
+  return (aula.capitulos || []).flatMap((cap, ci) =>
+    cap.cenas.map(c => ({ ...c, capitulo: cap.titulo, capituloIdx: ci })));
+}
+function vozDoTom() {
+  if (!window.speechSynthesis || !speechSynthesis.getVoices) return null;
+  const vozes = speechSynthesis.getVoices() || [];
+  const pt = vozes.filter(v => /^pt[-_]/i.test(v.lang || ''));
+  return pt.find(v => /pt[-_]BR/i.test(v.lang) && /google|natural|online/i.test(v.name))
+    || pt.find(v => /pt[-_]BR/i.test(v.lang)) || pt[0] || null;
+}
+function viewVideoaulas() {
+  const vistas = new Set(lsGet('harmonic-videoaulas', []));
+  const progresso = lsGet('harmonic-videoaula-progresso', {});
+  const item = a => {
+    const total = cenasDaAula(a).length;
+    const salvo = progresso[a.id];
+    return `<button class="menu-item" data-videoaula="${a.id}" style="--accent:#ff7a1a">
+      <div class="ico">${ICONES.video}</div>
+      <div style="flex:1"><h3>${esc(a.titulo)}</h3><p>${esc(a.desc)}</p>
+      <p class="tiny" style="margin-top:5px">${a.capitulos ? a.capitulos.length + ' capítulos · ' : ''}${total} cenas · ±${a.duracaoMin} min${vistas.has(a.id) ? ' · assistida' : salvo ? ` · continuar da cena ${salvo + 1}` : ''}</p></div>
+      <span class="arrow">›</span></button>`;
+  };
+  app.innerHTML = `<div class="view">${header('videoaulas')}
+    <h1>Videoaulas com o Tom</h1>
+    <div style="max-width:150px;margin:6px auto 4px">${VA.mascoteSVG('neutro')}</div>
+    <p style="margin:8px 0 18px" class="center">O Tom é o maestro da casa: fraque, batuta e um
+    equalizador no rosto que pulsa com a música. Ele explica, toca o exemplo na hora que
+    menciona, faz pausa pra tu responder e pergunta no fim. Narração em português quando o
+    aparelho tiver voz; legenda sempre na tela.</p>
+    <h2>Aulas longas</h2>
+    <div class="grid">${[...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B].map(item).join('')}</div>
+    <h2>Aulas curtas</h2>
+    <div class="grid">${VA.VIDEOAULAS.map(item).join('')}</div>
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-videoaula]').forEach(b => b.onclick = () =>
+    go('videoaula', { id: b.dataset.videoaula }));
+}
+function viewVideoaula() {
+  const aula = TODAS_VIDEOAULAS().find(a => a.id === route.params.id) || VA.VIDEOAULAS[0];
+  const cenas = cenasDaAula(aula);
+  const progresso = lsGet('harmonic-videoaula-progresso', {});
+  let cena = Math.min(progresso[aula.id] || 0, cenas.length - 1);
+  let tocando = false, mudo = false, timer = null, respondeu = false;
+  app.innerHTML = `<div class="view">${header('videoaula')}
+    <button class="btn ghost small-btn" id="va-voltar">‹ Videoaulas</button>
+    <h1 style="margin-top:16px">${esc(aula.titulo)}</h1>
+    <p class="small" id="va-progresso" style="margin:6px 0 10px"></p>
+    <div class="progress" style="margin-bottom:14px"><div id="va-barra" style="width:0%"></div></div>
+    ${aula.capitulos ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:14px" role="group" aria-label="Capítulos">
+      ${aula.capitulos.map((cap, i) => `<button class="chip" data-capitulo="${i}">${i + 1}. ${esc(cap.titulo)}</button>`).join('')}
+    </div>` : ''}
+    <div class="card center" style="padding:24px 20px">
+      <div id="va-mascote" style="max-width:230px;margin:0 auto"></div>
+      <p id="va-legenda" style="font-size:1.08rem;line-height:1.6;margin:16px 0;min-height:3.2em" aria-live="polite"></p>
+      <p class="tiny" id="va-destaque"></p>
+      <div id="va-pausa"></div>
+      <div class="row" style="justify-content:center;flex-wrap:wrap;gap:10px;margin-top:16px">
+        <button class="btn ghost small-btn" id="va-anterior">‹ Cena anterior</button>
+        <button class="btn primary small-btn" id="va-play">Assistir</button>
+        <button class="btn ghost small-btn" id="va-proxima">Próxima cena ›</button>
+        <button class="btn ghost small-btn" id="va-mudo" aria-pressed="false">Narração: ligada</button>
+      </div>
+    </div>
+    <div id="va-verificacao"></div>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+  $('va-voltar').onclick = () => { parar(); go('videoaulas'); };
+  function salvarProgresso() {
+    const p = lsGet('harmonic-videoaula-progresso', {});
+    p[aula.id] = cena; lsSet('harmonic-videoaula-progresso', p);
+  }
+  function parar() {
+    tocando = false; clearTimeout(timer);
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    const b = $('va-play'); if (b) b.textContent = cena > 0 ? 'Continuar' : 'Assistir';
+  }
+  function mostrarCena() {
+    const c = cenas[cena];
+    $('va-mascote').innerHTML = VA.mascoteSVG(c.mascote || 'neutro');
+    $('va-legenda').textContent = c.legenda || c.fala;
+    $('va-destaque').textContent = c.destaque || '';
+    $('va-progresso').textContent =
+      `${c.capitulo ? 'Capítulo ' + (c.capituloIdx + 1) + ': ' + c.capitulo + ' · ' : ''}Cena ${cena + 1} de ${cenas.length}`;
+    $('va-barra').style.width = `${Math.round(100 * (cena + 1) / cenas.length)}%`;
+    $('va-anterior').disabled = cena === 0;
+    $('va-proxima').textContent = cena === cenas.length - 1 ? 'Ir pra verificação ›' : 'Próxima cena ›';
+    $('va-pausa').innerHTML = c.pausa
+      ? `<div class="feedback"><strong>Pausa do Tom:</strong>
+         <p style="margin-top:6px">${esc(c.pausa)}</p>
+         <p class="tiny" style="margin-top:6px">Responde em voz alta ou canta. Quando tiver, aperta Continuar.</p></div>` : '';
+    app.querySelectorAll('[data-capitulo]').forEach(b =>
+      b.classList.toggle('on', Number(b.dataset.capitulo) === c.capituloIdx));
+    salvarProgresso();
+  }
+  async function tocarCena() {
+    const c = cenas[cena];
+    mostrarCena();
+    $('va-mascote').innerHTML = VA.mascoteSVG(c.pausa ? 'apontando' : 'falando');
+    let falaPromise = null;
+    if (!mudo && window.speechSynthesis) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(c.fala);
+      u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1.05;
+      const voz = vozDoTom(); if (voz) u.voice = voz;
+      falaPromise = new Promise(r => { u.onend = r; u.onerror = r;
+        setTimeout(r, Math.max(4000, c.fala.length * 95)); });
+      speechSynthesis.speak(u);
+    }
+    if (c.som) await playExemploAula(c.som);
+    if (falaPromise) await falaPromise;
+    else if (!c.som) await sleep(Math.max(3200, c.fala.length * 68));
+    if (!tocando) return;
+    if (c.pausa) { parar(); $('va-play').textContent = 'Continuar';
+      cena = Math.min(cena + 1, cenas.length - 1); salvarProgresso(); return; }
+    if (cena < cenas.length - 1) { cena++; tocarCena(); }
+    else { parar(); verificacao(); }
+  }
+  function verificacao() {
+    const vistas = new Set(lsGet('harmonic-videoaulas', []));
+    vistas.add(aula.id); lsSet('harmonic-videoaulas', [...vistas]);
+    const p = lsGet('harmonic-videoaula-progresso', {});
+    delete p[aula.id]; lsSet('harmonic-videoaula-progresso', p);
+    const v = aula.verificacao;
+    $('va-mascote').innerHTML = VA.mascoteSVG('apontando');
+    $('va-legenda').textContent = v.pergunta;
+    $('va-progresso').textContent = 'Verificação final';
+    $('va-barra').style.width = '100%';
+    $('va-pausa').innerHTML = '';
+    $('va-verificacao').innerHTML = `<div class="answers">
+      ${v.opcoes.map(o => `<button class="answer" data-opcao="${esc(o.v)}">
+        <span class="big" style="font-size:1rem">${esc(o.label)}</span></button>`).join('')}
+      </div><div id="va-feedback" aria-live="polite"></div>`;
+    $('va-verificacao').querySelectorAll('[data-opcao]').forEach(b => b.onclick = () => {
+      if (respondeu) return; respondeu = true;
+      const hit = b.dataset.opcao === v.certa;
+      buzz(hit);
+      $('va-mascote').innerHTML = VA.mascoteSVG(hit ? 'acerto' : 'erro');
+      $('va-verificacao').querySelectorAll('[data-opcao]').forEach(x => {
+        x.disabled = true;
+        if (x.dataset.opcao === v.certa) x.classList.add(x === b ? 'correct' : 'reveal');
+        else if (x === b) x.classList.add('wrong');
+      });
+      document.getElementById('va-feedback').innerHTML =
+        `<div class="feedback ${hit ? 'good' : 'bad'}">
+          <strong>${hit ? 'Isso aí.' : 'Quase — olha o porquê.'}</strong>
+          <p style="margin-top:6px">${esc(v.explica)}</p>
+          <button class="btn ghost small-btn" id="va-rever" style="margin-top:12px">Rever a aula</button>
+        </div>`;
+      document.getElementById('va-rever').onclick = () => {
+        const p2 = lsGet('harmonic-videoaula-progresso', {});
+        delete p2[aula.id]; lsSet('harmonic-videoaula-progresso', p2);
+        go('videoaula', { id: aula.id });
+      };
+    });
+  }
+  $('va-play').onclick = () => {
+    if (tocando) { parar(); mostrarCena(); return; }
+    A.ensureCtx(); tocando = true;
+    $('va-play').textContent = 'Pausar';
+    tocarCena();
+  };
+  $('va-anterior').onclick = () => { parar(); cena = Math.max(0, cena - 1); mostrarCena(); };
+  $('va-proxima').onclick = () => {
+    parar();
+    if (cena < cenas.length - 1) { cena++; mostrarCena();
+      const c = cenas[cena];
+      if (c.som) playExemploAula(c.som);
+    } else verificacao();
+  };
+  $('va-mudo').onclick = () => {
+    mudo = !mudo;
+    $('va-mudo').textContent = mudo ? 'Narração: desligada' : 'Narração: ligada';
+    $('va-mudo').setAttribute('aria-pressed', String(mudo));
+    if (mudo && window.speechSynthesis) speechSynthesis.cancel();
+  };
+  app.querySelectorAll('[data-capitulo]').forEach(b => b.onclick = () => {
+    parar();
+    const idx = cenas.findIndex(c => c.capituloIdx === Number(b.dataset.capitulo));
+    if (idx >= 0) { cena = idx; mostrarCena(); }
+  });
+  mostrarCena();
+  if (cena > 0) $('va-play').textContent = 'Continuar de onde parei';
+  const obs = new MutationObserver(() => {
+    if (route.name !== 'videoaula') { parar(); obs.disconnect(); }
+  });
+  obs.observe(app, { childList: true });
+}
