@@ -9,7 +9,7 @@ export function ensureCtx() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -18; comp.ratio.value = 4;
+  comp.threshold.value = -14; comp.ratio.value = 2.5; comp.knee.value = 18;
   master = ctx.createGain(); master.gain.value = volume;
   // reverb gerado (impulso sintético) — sala pequena de igreja/estúdio
   const verb = ctx.createConvolver();
@@ -17,12 +17,19 @@ export function ensureCtx() {
   const buf = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+    let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      lp += 0.18 * (white - lp); // impulso filtrado: sem chiado agudo
+      d[i] = lp * 2.4 * Math.pow(1 - i / len, 2.6);
+    }
   }
   verb.buffer = buf;
-  wet = ctx.createGain(); wet.gain.value = 0.22;
+  wet = ctx.createGain(); wet.gain.value = 0.10;
   master.connect(comp); comp.connect(ctx.destination);
-  wet.connect(verb); verb.connect(comp);
+  const verbLp = ctx.createBiquadFilter();
+  verbLp.type = 'lowpass'; verbLp.frequency.value = 3800;
+  wet.connect(verb); verb.connect(verbLp); verbLp.connect(comp);
   return ctx;
 }
 
