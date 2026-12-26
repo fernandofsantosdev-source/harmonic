@@ -1342,7 +1342,6 @@ function viewSettings() {
 
 // ---------- início ----------
 A.setVolume(settings().volume);
-render();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
@@ -3288,3 +3287,5 @@ function genSecondary() {
 function rawChord(root, iv) {
   return { notes: iv.map(i => root + i), bass: root - 12 };
 }
+
+render();
