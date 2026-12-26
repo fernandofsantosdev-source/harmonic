@@ -821,20 +821,361 @@ details.ver-tudo>summary:focus-visible{outline:2px solid var(--prata);outline-of
 @media (max-width:380px){ .atalhos{gap:10px} .atalho{padding:15px} }
 @media (prefers-reduced-motion:reduce){ .atalho:hover{transform:none} }
 
-/* ---------- POLIMENTO NOTURNO: prata/laranja/preto da logo ---------- */
-:root{--prata:#d8dade;--prata2:#9aa0a6;--laranja:#ff7a1a;--ambar:#ffb020;--creme:#f2efe9}
-body{background:radial-gradient(120% 60% at 50% -10%,#1d1d1f 0%,#101011 55%) fixed,#101011}
-h1{letter-spacing:.01em}
-h2{letter-spacing:.14em;text-transform:uppercase;font-size:.92rem;color:var(--prata)}
-h2::after{content:"";display:block;width:34px;height:3px;background:var(--laranja);border-radius:2px;margin-top:8px}
-.card,.atalho,.busca-item,.va-video-card{box-shadow:0 10px 28px rgba(0,0,0,.35)}
-.btn.primary{box-shadow:0 6px 18px rgba(255,122,26,.28)}
-.btn.primary:active{box-shadow:none}
-.chip.on{box-shadow:inset 0 0 0 1px var(--laranja)}
-#tabbar{backdrop-filter:blur(14px);background:rgba(13,13,14,.92);border-top:1px solid #2c2c2e}
-.hero,.plano-dia{border-radius:18px}
-.jornal-artigo h1{letter-spacing:-.01em}
-.jornal-artigo .jornal-lead{border-left:3px solid var(--laranja);padding-left:14px}
-.va-palco,.av-palco{box-shadow:0 18px 44px rgba(0,0,0,.55)}
+/* ============================================================
+   SISTEMA DA LOGO OFICIAL — preto profundo, prata, laranja de ação.
+   Motivos tirados da marca: regra fina com segmento laranja (a linha
+   sob o HARMONIC), slogan em caixa-alta espaçada com pontos laranja,
+   prata fria como cor de texto, laranja só onde há ação ou estado.
+   Cor chapada, sem gradiente, sem glow, sem vidro. Profundidade =
+   hairline mais clara no topo + sombra preta curta só no que flutua
+   de verdade (hero, palco de vídeo).
+   Contraste conferido: prata #f2f3f5 17,8:1 · #c9ccd1 12,3:1 ·
+   #9aa0a6 7,5:1 · laranja #ff7a1a 7,6:1 sobre o preto; texto escuro
+   sobre laranja 7,1:1. Tudo AA, inclusive texto pequeno.
+   ============================================================ */
+:root{
+  --bg:#0a0a0b; --bg2:#111112; --panel:#17181a; --panel2:#1e1f21;
+  --line:#26272a; --text:#f2f3f5; --muted:#c3c7cc; --faint:#9aa0a6;
+  --creme:#f2f3f5; --prata:#d8dade; --prata2:#9aa0a6;
+  --laranja:#ff7a1a; --ambar:#ffb020; --orange:#ff7a1a; --orange2:#ffa04d;
+  --teal:#c9ccd1; --radius:14px;
+}
+body{background:var(--bg)}
+::selection{background:var(--laranja);color:#211004}
+#app{padding:30px 20px 116px}
+
+/* tipografia: título fechado e pesado; rótulo espaçado e sério */
+h1{font-weight:850;letter-spacing:-.015em;color:var(--creme)}
+h2{display:flex;align-items:center;gap:14px;margin:40px 0 16px;
+  font-size:.92rem;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--prata)}
+h2::before{content:"";flex:none;width:24px;height:3px;border-radius:2px;background:var(--laranja)}
+h2::after{content:"";flex:1;height:1px;background:var(--line)}
+h2.sec-teal::before{background:var(--prata)}
+h2.sec-ambar::before{background:var(--ambar)}
+h3{color:var(--creme)}
+.kicker{font-size:.72rem;font-weight:800;letter-spacing:.26em;text-transform:uppercase;color:var(--laranja)}
+.kicker.teal{color:var(--prata)} .kicker.ambar{color:var(--ambar)}
+.selo{padding:5px 10px;border-radius:6px;font-size:.68rem;font-weight:820;
+  letter-spacing:.14em;text-transform:uppercase}
+.selo.teal{background:var(--prata);color:#17181a}
+.selo.contorno{border:1px solid #3a3b3e;color:var(--muted)}
+.stat-label{color:var(--prata2);letter-spacing:.18em}
+.stat-num{color:var(--creme);font-size:2rem}
+.tiny,.meta{color:var(--faint)}
+
+/* topo: cabeçalho editorial com hairline, wordmark espaçado como o da logo */
+.topbar{gap:14px;margin-bottom:26px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.logo-img{width:50px;height:50px;border-radius:12px;border:1px solid #2c2d2f}
+.wordmark{font-size:1.08rem;letter-spacing:.32em;font-weight:800;color:var(--creme)}
+.tagline{color:var(--prata2);letter-spacing:.2em;font-size:.64rem;font-weight:700;margin-top:3px}
+.icon-btn{border-radius:10px;background:transparent;border:1px solid #333538;color:var(--muted)}
+.icon-btn:hover{border-color:var(--prata2);color:var(--creme)}
+.btn-voltar{background:transparent;border-color:#333538;color:var(--prata)}
+.btn-voltar:hover{border-color:var(--laranja);color:var(--creme)}
+
+/* ações: laranja é o botão que faz; prata é o secundário sólido */
+.btn{border-radius:10px;font-weight:800;letter-spacing:.03em;box-shadow:none}
+.btn.primary{background:var(--laranja);color:#211004}
+.btn.primary:hover{background:#ff8f2e}
+.btn.teal{background:var(--prata);color:#17181a}
+.btn.teal:hover{background:#eceef0}
+.btn.ghost{border-color:#333538;color:var(--prata)}
+.btn.ghost:hover{border-color:var(--prata2);background:#141415}
+.chip{border-color:#333538;color:var(--muted);padding:10px 16px}
+.chip:hover{border-color:var(--prata2);color:var(--creme)}
+.chip.on{background:var(--laranja);border-color:var(--laranja);color:#211004}
+.chip.teal-on{background:var(--prata);border-color:var(--prata);color:#17181a}
+.progress{height:6px;border-radius:3px;background:#232426}
+.progress>div{border-radius:3px;background:var(--laranja)}
+.bar-track{height:6px;background:#232426}
+.bar-fill{background:var(--prata)} .bar-fill.low{background:var(--laranja)}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:none}
+input[type=search],input[type=url]{width:100%;min-height:52px;padding:13px 16px;border-radius:12px;
+  border:1px solid #333538;background:#0d0d0e;color:var(--creme);font:inherit}
+input[type=search]::placeholder,input[type=url]::placeholder{color:var(--faint)}
+input[type=search]:focus,input[type=url]:focus{border-color:var(--laranja);outline:none}
+select,input[type=text],input[type=number]{background:#0d0d0e;border-color:#333538;border-radius:10px}
 :focus-visible{outline:2px solid var(--laranja);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* linhas de navegação: contorno prata, acento só no filete e na seta
+   (nada de quadrado preenchido repetido em toda linha) */
+.menu-item{background:var(--bg2);border:1px solid var(--line);
+  border-left:3px solid var(--accent,var(--laranja));border-radius:14px;padding:18px;gap:16px}
+.menu-item:hover{background:#141415;border-color:#3a3b3e;
+  border-left-color:var(--accent,var(--laranja));transform:translateY(-1px)}
+.menu-item .ico{width:48px;height:48px;border-radius:12px;background:transparent;
+  border:1px solid #333538;color:var(--accent,var(--laranja));font-weight:800}
+.menu-item .ico.teal{background:transparent}
+.menu-item h3{font-size:1.05rem}
+.menu-item p{color:var(--muted);font-size:.92rem;line-height:1.5}
+.menu-item .arrow{color:var(--accent,var(--laranja));font-size:1.35rem}
+.ferramenta-grade .menu-item{border-left:3px solid var(--accent,var(--laranja))}
+details.ver-tudo{background:transparent;border-color:var(--line);border-radius:16px}
+details.ver-tudo>summary{min-height:52px;letter-spacing:.16em;font-size:.85rem;color:var(--prata)}
+
+/* barra inferior: faixa preta sólida, tick laranja no ativo (regra da logo) */
+#tabbar{background:#0a0a0b;border-top:1px solid var(--line);backdrop-filter:none}
+#tabbar button{color:var(--prata2);letter-spacing:.06em}
+#tabbar button .ico{padding:2px 12px;background:transparent}
+#tabbar button.on{color:var(--laranja)}
+#tabbar button.on .ico{background:transparent;color:var(--laranja)}
+#tabbar button.on::before{display:block;top:-1px;left:50%;right:auto;width:28px;height:2px;
+  margin-left:-14px;background:var(--laranja)}
+
+/* ---------- HOME ---------- */
+.brand-hero{position:relative;background:#050506;border:1px solid #232426;border-radius:18px;
+  padding:36px 32px 30px;grid-template-columns:1fr 200px;gap:28px;
+  box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.brand-hero::before{content:"";position:absolute;top:0;left:32px;right:32px;height:1px;background:#2c2d2f}
+.brand-hero::after{content:"";position:absolute;top:0;left:32px;width:56px;height:2px;background:var(--laranja)}
+.brand-hero h1{font-size:clamp(2.2rem,6.4vw,3.2rem);line-height:1.02}
+.brand-hero p{color:var(--muted);font-size:1.02rem;line-height:1.65;margin-top:14px}
+/* slogan como na logo: espaçado, prata, pontos laranja — sem pílula */
+.brand-slogan{gap:14px;margin-top:24px;padding-top:18px;border-top:1px solid #232426;align-items:center}
+.brand-slogan .selo{background:transparent;color:var(--prata);padding:0;border-radius:0;
+  font-size:.72rem;letter-spacing:.26em}
+.brand-slogan .selo:not(:last-child)::after{content:"•";color:var(--laranja);margin-left:14px}
+.brand-logo{border:1px solid #1e1f20;border-radius:14px;background:#000}
+.brand-logo img{border-radius:14px}
+
+/* plano do dia: o único bloco laranja da tela — é a ação principal */
+.plano-dia{margin-top:20px;background:var(--laranja);border-radius:18px;padding:28px;gap:20px}
+.plano-dia .kicker{color:#3d2005}
+.plano-dia h2{display:block;margin:8px 0 10px;font-size:1.6rem;font-weight:850;
+  letter-spacing:-.015em;text-transform:none;color:#160a02}
+.plano-dia h2::before,.plano-dia h2::after{display:none}
+.plano-dia p{color:#3d2005;line-height:1.6}
+.plano-passos{gap:0;margin-top:18px}
+.plano-passos li{padding:11px 0;border-top:1px solid rgba(33,16,4,.28);color:#211004}
+.plano-passos .num{background:#160a02;color:var(--ambar)}
+.plano-passos small{color:#3d2005}
+.plano-dia .btn{background:#0a0a0b;color:var(--creme);min-height:52px;padding:14px 24px;margin-top:20px}
+.plano-dia .btn:hover{background:#1e1f21}
+
+/* atalhos: índice editorial, não quatro cards iguais */
+.atalhos{gap:12px;margin-top:20px}
+.atalho{background:var(--bg2);border:1px solid var(--line);
+  border-top:2px solid var(--accent,var(--laranja));border-radius:14px;
+  padding:20px 18px;gap:9px;min-height:134px;box-shadow:none}
+.atalho:hover{border-color:#3a3b3e;border-top-color:var(--accent,var(--laranja));transform:translateY(-1px)}
+.atalho .ico{width:auto;height:auto;border-radius:0;background:transparent;
+  color:var(--accent,var(--laranja))}
+.atalho .ico svg{width:27px;height:27px}
+.atalho h3{font-size:.98rem;font-weight:820;letter-spacing:.14em;text-transform:uppercase}
+.atalho p{color:var(--muted);font-size:.88rem;line-height:1.5}
+
+.destaque-jornal{margin-top:20px;background:var(--bg2);border-color:var(--line);border-radius:18px}
+.destaque-jornal:hover{border-color:#3a3b3e;transform:translateY(-1px)}
+.destaque-jornal .corpo{display:block;padding:24px}
+.destaque-jornal h3{font-family:Georgia,'Times New Roman',serif;font-size:1.5rem;
+  font-weight:700;line-height:1.2;margin:12px 0 9px}
+.destaque-jornal p{color:var(--muted);line-height:1.6}
+.tom-faixa{margin-top:20px;background:#0d0d0e;border:1px solid var(--line);border-radius:18px;padding:26px}
+.tom-faixa h3{font-size:1.35rem;margin:9px 0 8px}
+.tom-faixa p{color:var(--muted);line-height:1.6}
+.stat-card{border-top:3px solid var(--laranja)}
+.stat-card.teal{border-top-color:var(--prata)}
+.stat-card.ambar{border-top-color:var(--ambar)}
+
+/* ---------- CURSOS ---------- */
+.revista-grade{gap:18px}
+.curso-card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;box-shadow:none}
+.curso-card:hover{border-color:#3a3b3e;transform:translateY(-2px)}
+.curso-card .capa{aspect-ratio:8/5;border-bottom:1px solid var(--line)}
+.curso-card .capa svg{width:100%;height:100%}
+.curso-card .corpo{display:block;padding:20px}
+.curso-card h3{font-size:1.22rem;margin:12px 0 8px}
+.curso-card p{color:var(--muted);font-size:.94rem;line-height:1.55}
+.curso-card .progress{display:block;margin-top:16px}
+.pct-selo{color:var(--prata);letter-spacing:.06em}
+.curso-card.concluido{border-color:#4a4d52}
+.curso-hero-capa{border:1px solid #232426;border-radius:18px}
+.curso-hero-capa .capa{height:min(320px,54vw)}
+.curso-hero-capa .capa svg{width:100%;height:100%}
+.path-hero{background:#0d0d0e;border:1px solid var(--line);border-radius:18px;
+  padding:30px 28px;text-align:left}
+.path-hero .path-ico{width:56px;height:56px;margin:0;border-radius:14px;background:transparent;
+  border:1px solid #333538;color:var(--accent,var(--laranja));font-size:1.6rem}
+.path-hero h1{margin-top:18px;font-size:clamp(1.8rem,5vw,2.4rem)}
+.path-hero .tagline2{margin-top:10px;font-size:.78rem;font-weight:800;
+  letter-spacing:.2em;text-transform:uppercase;color:var(--accent,var(--laranja))}
+.path-hero p{color:var(--muted);line-height:1.65;max-width:60ch;margin:12px 0 0}
+.path-hero .progress{margin-top:20px}
+.path-hero .progress>div{background:var(--accent,var(--laranja))}
+
+/* ---------- JORNAL / REVISTA ---------- */
+.jornal-topo{background:#050506;border:1px solid #232426;border-radius:18px;padding:38px 28px 24px}
+.jornal-topo .kicker{color:var(--prata);letter-spacing:.32em}
+.jornal-topo .masthead{font-size:clamp(2.8rem,9vw,4.4rem);font-weight:850;
+  letter-spacing:.24em;color:var(--creme)}
+.jornal-topo .masthead span{color:var(--laranja)}
+.jornal-topo .faixa-eq{width:min(300px,72%)}
+.jornal-topo p{color:var(--muted);line-height:1.65;margin-top:16px}
+.jornal-topo .linha-data{border-top:3px solid var(--prata);border-bottom:1px solid #333538;
+  padding:11px 2px;margin-top:22px;font-size:.72rem;letter-spacing:.16em;color:var(--muted)}
+.manchete{margin-top:20px;background:var(--bg2);border-color:var(--line);border-radius:18px}
+.manchete:hover{border-color:#3a3b3e;transform:translateY(-1px)}
+.manchete .corpo{padding:30px}
+.manchete h2{font-family:Georgia,'Times New Roman',serif;font-size:clamp(1.85rem,4.8vw,2.55rem);
+  font-weight:700;line-height:1.14;letter-spacing:0;color:var(--creme);margin:14px 0 12px}
+.manchete h2::before,.manchete h2::after{display:none}
+.manchete .resumo{color:var(--muted);font-size:1.02rem;line-height:1.65}
+.manchete .ler{color:var(--laranja);font-size:.82rem;font-weight:850;
+  letter-spacing:.16em;text-transform:uppercase}
+/* matéria da grade: capa + texto aberto, como revista — sem caixa em volta */
+.capa-card{background:transparent;border:0;border-radius:0;overflow:visible}
+.capa-card:hover{border-color:transparent;transform:none}
+.capa-card .capa{aspect-ratio:8/5;border:1px solid #232426;border-radius:14px;overflow:hidden;
+  transition:border-color .15s,transform .15s}
+.capa-card .capa svg{width:100%;height:100%}
+.capa-card:hover .capa{border-color:var(--tema,var(--laranja));transform:translateY(-2px)}
+.capa-card .corpo{padding:14px 2px 0;gap:7px}
+.capa-card h3{font-family:Georgia,'Times New Roman',serif;font-size:1.18rem;font-weight:700;line-height:1.3}
+.capa-card .resumo{color:var(--muted);font-size:.9rem;line-height:1.55}
+.capa-card .rodape .tiny{color:var(--prata2);font-size:.72rem;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase}
+.selo-tema{background:var(--tema,var(--laranja));color:#161616}
+
+/* artigo: leitura séria, título de jornal, corpo prata suave */
+.artigo-capa{border:1px solid #232426;border-radius:18px;margin-bottom:26px}
+.artigo-capa .capa{height:min(360px,60vw)}
+.artigo-capa .capa svg{width:100%;height:100%}
+.jornal-artigo .jornal-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.jornal-artigo h1{font-family:Georgia,'Times New Roman',serif;
+  font-size:clamp(2rem,6vw,2.9rem);font-weight:700;line-height:1.12;letter-spacing:0;margin:16px 0}
+.jornal-artigo .jornal-lead{border-left:3px solid var(--laranja);padding-left:18px;
+  font-size:1.16rem;line-height:1.65;color:var(--creme);font-weight:600}
+.jornal-artigo p{color:#d5d8dc;font-size:1.05rem;line-height:1.8}
+.jornal-artigo>p:not(.jornal-lead):not(.jornal-meta):first-of-type::first-letter{
+  font-family:Georgia,'Times New Roman',serif;color:var(--laranja)}
+.jornal-artigo h2{font-family:Georgia,'Times New Roman',serif;font-size:1.4rem;font-weight:700;
+  letter-spacing:0;text-transform:none;color:var(--creme);
+  padding-bottom:10px;border-bottom:1px solid var(--line)}
+.jornal-artigo h2::before,.jornal-artigo h2::after{display:none}
+.jornal-artigo a{color:var(--orange2);text-decoration-color:var(--laranja);text-underline-offset:3px}
+.jornal-artigo blockquote{border-left:3px solid var(--prata);
+  font-family:Georgia,'Times New Roman',serif;font-style:italic;color:var(--creme)}
+.jornal-artigo ul,.jornal-artigo ol{color:#d5d8dc}
+
+/* ---------- CENA DE VÍDEO ---------- */
+.va-palco{background:#050506;border:1px solid #232426;border-radius:18px;
+  box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.va-cena{min-height:264px}
+.va-quadro{padding:26px 26px 14px}
+.va-quadro .kicker{letter-spacing:.26em}
+.va-destaque{font-size:clamp(1.6rem,4.8vw,2.4rem);font-weight:850;line-height:1.15;color:var(--creme)}
+.va-graus{gap:9px;margin-top:18px}
+.va-grau{min-width:56px;padding:10px 14px;border-radius:10px;border:1px solid #3a3b3e;
+  background:#101112;color:var(--prata);font-size:1.05rem;letter-spacing:.04em}
+.va-grau.tocando{background:var(--laranja);border-color:var(--laranja);color:#211004}
+.va-grau.tocado{border-color:var(--prata);background:#1a1b1d;color:var(--prata)}
+.va-pauta{max-width:420px;margin-top:14px;opacity:.92}
+.va-teclado{border-top:1px solid #232426;background:#050506}
+.va-legenda-bar{background:#000;border-top:1px solid #232426;color:var(--creme);
+  min-height:58px;display:grid;place-items:center;padding:15px 24px;
+  font-size:1.05rem;line-height:1.55}
+.va-selo-cena{background:#17181a;color:var(--prata);border:1px solid #333538;letter-spacing:.16em}
+.va-play-grande{width:88px;height:88px;background:var(--laranja);color:#211004;
+  box-shadow:0 0 0 6px rgba(5,5,6,.55)}
+.va-play-grande:hover{background:#ff8f2e;transform:scale(1.03)}
+.va-controles{background:#0d0d0e;border:1px solid var(--line);border-radius:16px;padding:14px 18px 16px}
+.va-progresso-trilha{gap:5px;margin-bottom:8px}
+/* alvo de toque do segmento: 44px de altura, trilho fino no centro */
+.va-segmento{height:44px}
+.va-segmento::before{top:18px;height:6px;border-radius:3px;background:#26272a}
+.va-segmento .preenchido{top:18px;height:6px;border-radius:3px;background:var(--laranja)}
+.va-segmento:hover::before{background:#3a3b3e}
+.va-btn{background:transparent;border:1px solid #333538;color:var(--prata)}
+.va-btn:hover{border-color:var(--prata2)}
+.va-btn.principal{background:var(--laranja);border-color:var(--laranja);color:#211004}
+.va-btn.principal:hover{background:#ff8f2e}
+.va-btn[aria-pressed="true"]{border-color:var(--prata);background:#1a1b1d;color:var(--prata)}
+.va-tempo{color:var(--prata2);font-size:.82rem;font-weight:750;
+  letter-spacing:.1em;text-transform:uppercase}
+.va-capitulo{background:var(--bg2);border:1px solid var(--line);border-left:3px solid #333538;
+  border-radius:12px;padding:14px 16px;min-height:60px}
+.va-capitulo:hover{border-color:#3a3b3e}
+.va-capitulo.atual{border-left-color:var(--laranja);background:#141415}
+.va-capitulo .num{background:transparent;border:1px solid #333538;color:var(--prata)}
+.va-capitulo.atual .num{background:var(--laranja);border-color:var(--laranja);color:#211004}
+.va-video-card{background:var(--bg2);border:1px solid var(--line);border-radius:16px;box-shadow:none}
+.va-video-card:hover{border-color:#3a3b3e;transform:translateY(-1px)}
+.va-video-card .thumb{background:#0d0d0e;border-right:1px solid var(--line)}
+.va-video-card .thumb .play-selo{width:40px;height:40px;background:var(--laranja);color:#211004}
+.va-video-card .thumb .dur{color:var(--creme);letter-spacing:.06em}
+.va-video-card .corpo{display:block;padding:20px}
+.va-video-card h3{font-size:1.18rem;margin:11px 0 7px}
+.va-video-card p{color:var(--muted);font-size:.94rem;line-height:1.55}
+
+/* ---------- responsivo das telas elevadas ---------- */
+@media (max-width:640px){
+  .brand-hero{grid-template-columns:1fr 128px;padding:28px 22px 24px;gap:18px}
+  .brand-hero::before{left:22px;right:22px}.brand-hero::after{left:22px}
+  .plano-dia{grid-template-columns:1fr 92px;padding:22px}
+  .plano-tom{width:92px}
+  .manchete{grid-template-columns:1fr}
+  .manchete .capa{aspect-ratio:8/5}
+  .manchete .capa svg{width:100%;height:100%}
+  .manchete .corpo{padding:22px}
+  .destaque-jornal{grid-template-columns:1fr}
+  .destaque-jornal .capa{aspect-ratio:8/5}
+  .destaque-jornal .capa svg{width:100%;height:100%}
+  .tom-faixa{grid-template-columns:92px 1fr;padding:20px;gap:16px}
+  .revista-grade{grid-template-columns:1fr 1fr;gap:14px}
+  .va-cena{grid-template-columns:38% 1fr;min-height:214px}
+  .va-quadro{padding:20px 16px 10px}
+  .va-video-card{grid-template-columns:128px 1fr}
+}
+@media (max-width:380px){
+  #app{padding:18px 12px 104px}
+  .topbar{gap:8px;padding-bottom:14px;margin-bottom:20px}
+  .wordmark{font-size:.95rem;letter-spacing:.26em}
+  .tagline{font-size:.6rem;letter-spacing:.14em}
+  /* com botão voltar, topo encolhe pra caber sem cortar os ícones */
+  .topbar:has(.btn-voltar) .logo-img{width:38px;height:38px;border-radius:10px}
+  .topbar:has(.btn-voltar) .wordmark{font-size:.8rem;letter-spacing:.16em}
+  .topbar:has(.btn-voltar) .tagline{display:none}
+  .btn-voltar{padding:8px 10px;font-size:.9rem}
+  .brand-hero{grid-template-columns:1fr;padding:26px 20px 22px;gap:20px}
+  .brand-hero::before{left:20px;right:20px}.brand-hero::after{left:20px}
+  .brand-hero h1{font-size:2rem}
+  .brand-logo{width:168px;justify-self:center}
+  .brand-slogan{gap:10px}
+  .brand-slogan .selo{font-size:.66rem;letter-spacing:.2em}
+  .brand-slogan .selo:not(:last-child)::after{margin-left:10px}
+  .plano-dia{grid-template-columns:1fr;padding:20px}
+  .plano-tom{display:none}
+  .atalhos{gap:10px}
+  .atalho{padding:16px 14px;min-height:118px}
+  .atalho h3{font-size:.88rem}
+  .menu-item{padding:15px;gap:12px}
+  .menu-item .ico{width:44px;height:44px}
+  .destaque-jornal .corpo{padding:18px}
+  .tom-faixa{grid-template-columns:78px 1fr;padding:18px;gap:14px}
+  .curso-card .corpo{padding:16px}
+  .path-hero{padding:24px 20px}
+  .jornal-topo{padding:28px 16px 20px}
+  .jornal-topo .masthead{letter-spacing:.18em}
+  .jornal-topo .linha-data{justify-content:center;text-align:center}
+  .manchete .corpo{padding:20px 18px}
+  .revista-grade{gap:12px}
+  .capa-card h3{font-size:1rem}
+  .capa-card .resumo{font-size:.86rem}
+  .va-cena{grid-template-columns:40% 1fr;min-height:192px}
+  .va-quadro{padding:16px 12px 8px}
+  .va-destaque{font-size:1.3rem}
+  .va-grau{min-width:44px;padding:8px 9px;font-size:.98rem}
+  .va-legenda-bar{font-size:.98rem;padding:13px 16px}
+  .va-play-grande{width:76px;height:76px}
+  .va-controles{padding:10px 12px 12px}
+  .va-btn{width:46px;height:46px}
+  .va-btn.principal{width:54px;height:54px}
+  .va-video-card{grid-template-columns:104px 1fr}
+  .va-video-card .corpo{padding:15px}
+  .va-video-card h3{font-size:1.02rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .menu-item:hover,.atalho:hover,.curso-card:hover,.manchete:hover,
+  .destaque-jornal:hover,.va-video-card:hover,.capa-card:hover .capa,
+  .va-play-grande:hover{transform:none}
+}

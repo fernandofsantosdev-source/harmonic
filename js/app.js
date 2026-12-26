@@ -85,11 +85,23 @@ const TABS = [
   { id:'progresso', ico:ICONES.progresso, label:'Progresso' },
 ];
 let route = { name:'inicio', params:{} };
+let viewSeq = 0; // sobe a cada render: async de tela antiga percebe que morreu
+const grauValido = d => { const n = Math.round(Number(d)); return n >= 1 && n <= 7 ? n : 1; };
 function go(name, params = {}, push = true) {
   stopAudio();
   // imersão/descanso continua tocando ao trocar de aba (chip flutuante traz de volta)
+  const mesmaTela = route.name === name;
+  const mesmosParams = JSON.stringify(route.params) === JSON.stringify(params);
   route = { name, params };
-  if (push) { try { history.pushState({ name, params }, '', '#' + name); } catch (_) {} }
+  if (push) {
+    // digitar na busca / filtrar o jornal / tocar na aba atual não enche o
+    // histórico: Voltar tem que sair da tela, não desfazer letra por letra
+    const substituir = mesmaTela && (mesmosParams || name === 'busca' || name === 'jornal');
+    try {
+      if (substituir) history.replaceState({ name, params }, '', '#' + name);
+      else history.pushState({ name, params }, '', '#' + name);
+    } catch (_) {}
+  }
   render();
   window.scrollTo(0, 0);
   updateImmChip();
@@ -107,6 +119,7 @@ function updateImmChip() {
   chip.onclick = () => go('imersao');
 }
 function render() {
+  viewSeq++;
   const tabAtiva = ['cursos','curso-didatico','aula','trilha','licao','curso','modulo',
     'aula-guiada','curso-treino','escola','videoaulas','videoaula'].includes(route.name) ? 'cursos'
     : ['progresso','estatisticas','perfil','diagnostico'].includes(route.name) ? 'progresso'
@@ -124,7 +137,7 @@ function render() {
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
     diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation,
     absoluto:viewAbsolute, ritmo:viewRhythm, diario:viewDaily, estatisticas:viewStats, leitura:viewSightSinging, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings,
-    busca:viewBusca, mic:viewMic, 'ditado-completo':viewDitadoCompleto, 'ritmo-leitura':viewRitmoLeitura, ferramentas:viewFerramentas, escola:viewEscola, jornal:viewJornal, artigo:viewArtigo, videoaulas:viewVideoaulas, videoaula:viewVideoaula };
+    busca:viewBusca, 'boas-vindas':viewBoasVindas, mic:viewMic, 'ditado-completo':viewDitadoCompleto, 'ritmo-leitura':viewRitmoLeitura, ferramentas:viewFerramentas, escola:viewEscola, jornal:viewJornal, artigo:viewArtigo, videoaulas:viewVideoaulas, videoaula:viewVideoaula };
   (views[route.name] || viewHome)();
   const h = app.querySelector('h1');
   if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; try { h.focus({ preventScroll: true }); } catch (_) {} }
@@ -237,7 +250,69 @@ function viewBusca() {
 }
 
 // ---------- INÍCIO / DASHBOARD ----------
+function primeiroUso() {
+  const s = ST.S();
+  if (s.onboarding && s.onboarding.done) return false;
+  const temDados = (s.sessions || []).length || Object.keys(s.aulas || {}).length ||
+    s.profile || (s.respostasLog || []).length;
+  return !temDados;
+}
+function viewBoasVindas() {
+  let objetivo = 'completo', passo = 1, respondeu = null;
+  const objetivos = [
+    ['assembleiano', 'Tocar na igreja', 'Louvor, Harpa, tirar música de ouvido no culto'],
+    ['ouvido', 'Tocar de ouvido', 'Reconhecer acordes e progressões em qualquer música'],
+    ['conservatorio', 'Estudar a fundo', 'Teoria, leitura, harmonia completa'],
+    ['completo', 'Tudo isso', 'A escola completa, no meu ritmo'],
+  ];
+  const desenha = () => {
+    app.innerHTML = `<div class="view">${header('boas-vindas')}
+      <section class="plano-dia" aria-label="Boas-vindas">
+        <div>
+          <p class="kicker">Eu sou o Tom, teu maestro</p>
+          <h1 style="margin:8px 0">Um minuto e tu já<br>está ouvindo.</h1>
+          ${passo === 1 ? `<p>Qual é teu objetivo aqui?</p>
+            <div style="display:grid;gap:10px;margin:16px 0">
+            ${objetivos.map(([id, t, d]) => `<button class="menu-item" data-obj="${id}" style="--accent:#ff7a1a">
+              <div style="flex:1"><h3>${t}</h3><p>${d}</p></div><span class="arrow">›</span></button>`).join('')}
+            </div>`
+          : passo === 2 ? `<p>Ouve: primeiro a casa, depois a tensão pedindo pra voltar.</p>
+            <button class="btn" id="bv-ouvir" style="margin:16px 0">Ouvir os dois acordes</button>
+            <p>O segundo acorde te deu sensação de quê?</p>
+            <div style="display:grid;gap:10px;margin:14px 0">
+              <button class="menu-item" data-resp="tensao" style="--accent:#ff7a1a"><div style="flex:1"><h3>Queria continuar</h3><p>Não parecia o fim</p></div></button>
+              <button class="menu-item" data-resp="repouso" style="--accent:#c9ccd1"><div style="flex:1"><h3>Descanso total</h3><p>Podia acabar ali</p></div></button>
+            </div>
+            ${respondeu ? `<p aria-live="polite"><strong>${respondeu === 'tensao' ? 'Isso. Tu já ouviu a dominante.' : 'Quase — o segundo era a dominante, o acorde que pede resolução.'}</strong>
+              É essa sensação que a gente treina aqui, grau por grau.</p>
+              <button class="btn" id="bv-fim" style="margin-top:14px">Montar meu plano de hoje</button>` : ''}`
+          : ''}
+          <button class="btn ghost" id="bv-pular" style="margin-top:16px">Pular e ir direto pro app</button>
+        </div>
+        <div class="plano-tom" aria-hidden="true">${VA.mascoteSVG('apontando')}</div>
+      </section></div>`;
+    bindHeader();
+    const fim = () => {
+      const st = ST.S();
+      st.onboarding = { done: true, objetivo, date: new Date().toISOString().slice(0, 10) };
+      ST.save(); go('inicio');
+    };
+    document.getElementById('bv-pular').onclick = fim;
+    app.querySelectorAll('[data-obj]').forEach(b => b.onclick = () => { objetivo = b.dataset.obj; passo = 2; desenha(); });
+    const ouvir = document.getElementById('bv-ouvir');
+    if (ouvir) ouvir.onclick = () => {
+      const key = curKey();
+      currentSeq = A.playSequence([T.chordFor(key, 1), T.chordFor(key, 5)],
+        { bpm: 60, beatsPerChord: 3, instrument: settings().instrument, bass: true });
+    };
+    app.querySelectorAll('[data-resp]').forEach(b => b.onclick = () => { respondeu = b.dataset.resp; desenha(); });
+    const f = document.getElementById('bv-fim');
+    if (f) f.onclick = fim;
+  };
+  desenha();
+}
 function viewHome() {
+  if (primeiroUso()) return viewBoasVindas();
   const s = ST.S(), overall = ST.overallRate(), strong = ST.strongest(), weak = ST.weakest();
   const rec = ST.recommendation();
   const goalSec = settings().goalMin * 60, todaySec = ST.todaySeconds();
@@ -272,6 +347,21 @@ function viewHome() {
         </div>
         <div class="plano-tom" aria-hidden="true">${VA.mascoteSVG('ritmo')}</div>
       </section>`; })()}
+
+    ${(() => { const fracos = ST.degreeRanking().filter(d => d.seen >= 3 && d.rate < 0.75)
+        .sort((a, b) => a.rate - b.rate).slice(0, 3);
+      const vistas = Object.keys(s.aulas || {}).filter(id => s.aulas[id] && s.aulas[id].done).length;
+      if (!fracos.length && !vistas) return '';
+      return `<section aria-label="Revisão de hoje" style="margin-top:18px">
+        <p class="kicker">Revisão de hoje · espaçada</p>
+        <div style="display:grid;gap:10px;margin-top:10px">
+        ${fracos.map(d => `<button class="menu-item" data-revisao-grau="${d.n}" style="--accent:#ff7a1a">
+          <div style="flex:1"><h3>Grau ${T.degreeInfo(d.n).roman} — ${Math.round(d.rate * 100)}% de acerto</h3>
+          <p>Revisar agora fixa mais que aprender coisa nova.</p></div><span class="arrow">›</span></button>`).join('')}
+        ${vistas ? `<button class="menu-item" id="home-revisao-aulas" style="--accent:#c9ccd1">
+          <div style="flex:1"><h3>${vistas} aula${vistas > 1 ? 's' : ''} concluída${vistas > 1 ? 's' : ''}</h3>
+          <p>Continua de onde parou ou revisita uma aula.</p></div><span class="arrow">›</span></button>` : ''}
+        </div></section>`; })()}
 
     ${(() => { const prox = proximaAula(); const conf = ST.topConfusion();
       return `${prox ? `<button class="menu-item" id="home-proxima" style="margin-top:18px;--accent:#ff7a1a">
@@ -436,6 +526,10 @@ function viewHome() {
     b.onclick = () => go('curso-didatico', { cursoId: b.dataset.curso }));
   document.getElementById('home-course').onclick = () => go('curso');
   document.getElementById('home-daily').onclick = () => go('diario');
+  app.querySelectorAll('[data-revisao-grau]').forEach(b => b.onclick = () =>
+    go('exercicio', { type: 'degree-focus', degree: Number(b.dataset.revisaoGrau) }));
+  const revAulas = document.getElementById('home-revisao-aulas');
+  if (revAulas) revAulas.onclick = () => go('cursos');
   document.getElementById('home-escola').onclick = () => go('escola');
   document.getElementById('home-jornal').onclick = () => go('jornal');
   document.getElementById('home-videoaulas').onclick = () => go('videoaulas');
@@ -1343,7 +1437,10 @@ function viewMusicaJogo() {
   };
   const ytCall = (fn, arg) => { try { if (ytPlayer && ytPlayer[fn]) ytPlayer[fn](arg); } catch (_) {} };
   $('yt-playpause').onclick = () => {
-    if (!ytPlayer) { montarYoutube(videoIdSalvo()); return; }
+    if (!ytPlayer) {
+      if (!videoIdSalvo()) { toast('Sem vídeo ainda: busca no YouTube e cola o link aqui embaixo, ou toca um áudio do teu aparelho.'); return; }
+      montarYoutube(videoIdSalvo()); return;
+    }
     let estado = null;
     try { estado = ytPlayer.getPlayerState(); } catch (_) {}
     if (estado === 1) { ytCall('pauseVideo'); $('yt-playpause').textContent = '▶ Tocar'; }
@@ -1351,21 +1448,23 @@ function viewMusicaJogo() {
   };
   const btnTrecho = $('yt-trecho');
   if (btnTrecho) btnTrecho.onclick = () => {
-    try { ytPlayer.seekTo(trechoRef.inicio || 0, true); ytPlayer.playVideo(); } catch (_) {}
     const audio = $('mus-audio');
+    if (!ytPlayer && !(audio && audio.src)) {
+      toast('Sem vídeo/áudio ainda: cola o link aqui embaixo pra pular direto pro trecho.');
+      return;
+    }
+    try { ytPlayer.seekTo(trechoRef.inicio || 0, true); ytPlayer.playVideo(); } catch (_) {}
     if (audio && audio.src) { audio.currentTime = trechoRef.inicio || 0; audio.play().catch(() => {}); }
     juiz.reiniciar(); revelado = false; atualizarPlacar();
   };
-  $('yt-menos10').onclick = () => {
+  const pular10 = delta => () => {
     const audio = $('mus-audio');
-    if (audio && audio.src && !audio.paused) { audio.currentTime = Math.max(0, audio.currentTime - 10); return; }
-    try { ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() - 10), true); } catch (_) {}
+    if (audio && audio.src) { audio.currentTime = Math.max(0, audio.currentTime + delta); return; }
+    if (!ytPlayer) { toast('Nada tocando ainda: cola o link do vídeo ou escolhe um áudio do teu aparelho.'); return; }
+    try { ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() + delta), true); } catch (_) {}
   };
-  $('yt-mais10').onclick = () => {
-    const audio = $('mus-audio');
-    if (audio && audio.src && !audio.paused) { audio.currentTime += 10; return; }
-    try { ytPlayer.seekTo(ytPlayer.getCurrentTime() + 10, true); } catch (_) {}
-  };
+  $('yt-menos10').onclick = pular10(-10);
+  $('yt-mais10').onclick = pular10(10);
   $('yt-salvar').onclick = () => {
     const id = MR.extrairYoutubeId($('yt-link').value);
     if (!id) { toast('Link não reconhecido. Cola o link completo do vídeo.'); return; }
@@ -1782,10 +1881,10 @@ function viewExercise() {
   let idx = 0, score = 0, q = null, answered = false, qStart = 0, multiPos = 0, multiHits = 0, errosSeguidos = 0;
   sessionStart = Date.now();
   const gen = () => {
-    if (type === 'degree-focus') return genDegreeFocus(route.params.degree);
-    if (type === 'confusion') return genConfusion(route.params.a, route.params.b);
-    if (type === 'path') return genPathRecognition(pathById(route.params.pathId));
-    return GENERATORS[type]();
+    if (type === 'degree-focus') return genDegreeFocus(grauValido(route.params.degree));
+    if (type === 'confusion') return genConfusion(grauValido(route.params.a), grauValido(route.params.b));
+    if (type === 'path') return genPathRecognition(pathById(route.params.pathId) || PATHS[0]);
+    return (GENERATORS[type] || genCompare)();
   };
   app.innerHTML = `<div class="view">${header(EXERCISE_TITLES[type] || 'treino')}
     <div class="row" style="justify-content:space-between">
@@ -2063,8 +2162,15 @@ function startImmersion(cfg) {
   A.setNowPlaying({ title: cfg.rest ? 'HARMONIC · Modo Descanso' : 'HARMONIC · Imersão harmônica',
     artist: 'Percepção harmônica', album: 'HARMONIC' });
   A.setPlaybackState('playing');
-  A.setMediaHandlers({ pause: () => { if (immersion) immersion.paused = true; A.setPlaybackState('paused'); },
-    play: () => { if (immersion) immersion.paused = false; A.setPlaybackState('playing'); },
+  A.setMediaHandlers({
+    pause: () => { if (immersion && !immersion.paused) {
+      immersion.paused = true; immersion.pausedAt = Date.now(); }
+      A.setPlaybackState('paused'); },
+    play: () => { if (immersion && immersion.paused) {
+        immersion.paused = false;
+        if (immersion.pausedAt) { const d = Date.now() - immersion.pausedAt;
+          immersion.endsAt += d; immersion.startedAt += d; immersion.pausedAt = null; } }
+      A.setPlaybackState('playing'); },
     stop: () => stopImmersion() });
   immersionLoop(cfg);
   updateImmChip();
@@ -2409,8 +2515,11 @@ function viewCustom() {
   $('custom-bpm').oninput = e => $('custom-bpm-label').textContent = e.target.value + ' bpm';
   $('custom-seventh').onchange = renderSeq;
   $('custom-play').onclick = async () => {
+    if (looping) { looping = false; stopAudio();
+      $('custom-play').textContent = '▶ Ouvir em loop'; return; }
     if (!degrees.length) return toast('Adiciona pelo menos um acorde.');
     looping = true;
+    $('custom-play').textContent = '⏸ Parar o loop';
     while (looping && route.name === 'personalizado') {
       const play = seqPlayer(degrees, key, { instrument,
         bpm: Number($('custom-bpm').value), seventh: $('custom-seventh').checked,
@@ -2421,9 +2530,12 @@ function viewCustom() {
       const done = await play();
       if (!done) break;
     }
+    looping = false;
+    const bp = $('custom-play'); if (bp) bp.textContent = '▶ Ouvir em loop';
     app.querySelectorAll('#custom-seq .slot').forEach(el => el.classList.remove('playing'));
   };
-  $('custom-stop').onclick = () => { looping = false; stopAudio(); };
+  $('custom-stop').onclick = () => { looping = false; stopAudio();
+    $('custom-play').textContent = '▶ Ouvir em loop'; };
   $('custom-save').onclick = () => {
     if (!degrees.length) return toast('Monta a progressão primeiro.');
     const name = $('custom-name').value.trim() || degrees.map(d => T.degreeInfo(d).roman).join('–');
@@ -2644,7 +2756,7 @@ function viewCourse() {
 }
 
 function viewModule() {
-  const degree = route.params.degree || 1;
+  const degree = grauValido(route.params.degree);
   const info = T.degreeInfo(degree);
   const c = courseState(degree);
   const confuse = COURSE_CONFUSE[degree];
@@ -2701,7 +2813,7 @@ function viewModule() {
 
 // Aula guiada: passos de escuta ativa, sem nota
 function viewGuidedLesson() {
-  const degree = route.params.degree || 1;
+  const degree = grauValido(route.params.degree);
   const info = T.degreeInfo(degree), confuse = COURSE_CONFUSE[degree];
   let key = curKey();
   const s = settings();
@@ -2754,7 +2866,7 @@ function viewGuidedLesson() {
 
 // Treino de fase do curso: 10 perguntas, critério 8/10, erro toca contraste
 function viewCourseTraining() {
-  const degree = route.params.degree || 1;
+  const degree = grauValido(route.params.degree);
   const stage = route.params.stage || 1;
   const info = T.degreeInfo(degree), confuse = COURSE_CONFUSE[degree];
   const total = 10;
@@ -3288,6 +3400,7 @@ function detectPitch(buf, sampleRate) {
 }
 
 function viewSing() {
+  const meuSeq = viewSeq, vivo = () => meuSeq === viewSeq;
   let stream = null, analyser = null, raf = null, round = 0, hits = 0, pool = [1, 5, 4];
   let key = null, degree = null, listening = false;
   app.innerHTML = `<div class="view">${header('canta a fundamental')}
@@ -3347,11 +3460,13 @@ function viewSing() {
     currentSeq = A.playSequence(anchor, { bpm: 96, beatsPerChord: 2,
       instrument: 'piano', bass: true });
     await currentSeq.promise;
+    if (!vivo()) return; // saiu da tela no meio da cadência
     const target = scaleNote(key, degree);
     A.playNote(target, { instrument: 'piano', dur: 1.8, gain: 1.15 });
     $('sing-status').textContent = 'Essa nota — canta ela de volta ♪';
     $('sing-hint').textContent = 'Canta firme por uns 2 segundos. Pensa antes: ela repousa ou pede pra resolver?';
     await sleep(1900);
+    if (!vivo()) return;
     if (!useMic) {
       $('sing-feedback').innerHTML = `<div class="feedback">
         <strong>Era o grau ${T.degreeInfo(degree).roman} (${SOLFEGE[degree]})</strong>
@@ -3388,7 +3503,7 @@ function viewSing() {
       if (hz > 70 && hz < 1200) {
         const midi = 69 + 12 * Math.log2(hz / 440);
         samples.push(midi);
-        $('sing-note').textContent = T.midiName(Math.round(midi));
+        if (vivo()) $('sing-note').textContent = T.midiName(Math.round(midi));
       }
       if (Date.now() - t0 < 3400) { raf = requestAnimationFrame(tick); return; }
       finishListen(samples, target);
@@ -3397,6 +3512,7 @@ function viewSing() {
   }
   function finishListen(samples, target) {
     listening = false;
+    if (!vivo()) return;
     $('sing-start').disabled = false;
     $('sing-start').textContent = '▶ Próxima nota';
     if (samples.length < 12) {
@@ -3475,6 +3591,7 @@ function genMelody(len, pool) {
 }
 
 function viewDictation() {
+  const meuSeq = viewSeq, vivo = () => meuSeq === viewSeq;
   let stream = null, analyser = null, raf = null, listening = false;
   let key = null, melody = [], pos = 0, hits = 0, round = 0, streak = 0;
   let len = 3, pool = [1,2,3,5,6], mode = null; // 'mic' | 'tap'
@@ -3561,6 +3678,7 @@ function viewDictation() {
     $('dic-status').textContent = `Frase ${round} · ${len} notas · ${key.name} — ouvindo a casa…`;
     renderSlots();
     await playMelody(true);
+    if (!vivo()) return;
     $('dic-replay').disabled = false;
     askNote();
   }
@@ -3596,8 +3714,9 @@ function viewDictation() {
       if (Date.now() - t0 < 2700) { raf = requestAnimationFrame(tick); return; }
       listening = false;
       if (samples.length < 10) {
+        if (!vivo()) return;
         $('dic-status').textContent = 'Não ouvi direito — canta mais perto do microfone';
-        setTimeout(() => { if (route.name === 'ditado') listenNote(); }, 900);
+        setTimeout(() => { if (vivo()) listenNote(); }, 900);
         return;
       }
       const byClass = {};
@@ -3626,7 +3745,7 @@ function viewDictation() {
       gain: hit ? 0.9 : 1.1 });
     pos++;
     renderSlots(-1, results);
-    setTimeout(() => { if (route.name === 'ditado') askNote(); }, 750);
+    setTimeout(() => { if (vivo()) askNote(); }, 750);
   }
   function finishPhrase() {
     cleanup();
@@ -3668,7 +3787,7 @@ function viewDictation() {
     const wasListening = listening; listening = false;
     if (raf) cancelAnimationFrame(raf);
     await playMelody(false);
-    if (route.name === 'ditado' && pos < melody.length) askNote();
+    if (vivo() && pos < melody.length) askNote();
   };
   const obs = new MutationObserver(() => {
     if (route.name !== 'ditado') { cleanup(); obs.disconnect(); }
@@ -3887,6 +4006,7 @@ function viewAbsolute() {
 
 // ---------- RITMO: ouve e toca de volta ----------
 function viewRhythm() {
+  const meuSeq = viewSeq, vivo = () => meuSeq === viewSeq;
   let pattern = [], taps = [], round = 0, hits = 0, level = 1, accepting = false;
   const slotMs = 420;
   app.innerHTML = `<div class="view">${header('treino de ritmo')}
@@ -3931,8 +4051,10 @@ function viewRhythm() {
     A.ensureCtx(); stopAudio();
     click(0, true); // referência do tempo 1
     await sleep(650);
+    if (!vivo()) return;
     pattern.forEach(s => click(s * slotMs / 1000, s === 0));
     await sleep(8 * slotMs + 500);
+    if (!vivo()) return;
     accepting = true;
     $('rh-status').textContent = 'Tua vez: repete o padrão no tambor ♩';
     $('rh-hint').textContent = `Toca ${n} batidas nos lugares certos. Começa quando quiser — o primeiro toque marca teu tempo 1.`;
@@ -4420,6 +4542,7 @@ function genEq() {
 
 // ---------- LEITURA CANTADA (sight-singing) ----------
 function viewSightSinging() {
+  const meuSeq = viewSeq, vivo = () => meuSeq === viewSeq;
   let stream = null, analyser = null, raf = null, listening = false;
   let key = null, melody = [], pos = 0, hits = 0, results = [], round = 0;
   app.innerHTML = `<div class="view">${header('leitura cantada')}
@@ -4433,8 +4556,8 @@ function viewSightSinging() {
     <div class="card center" style="margin-top:16px;padding:28px 20px">
       <div class="stat-label" id="ss-status">Pronto quando tu tiver</div>
       <div class="seq" id="ss-slots" style="min-height:84px"></div>
-      <p class="small" id="ss-hint">Usa fone. Canta grau por grau, o app avança sozinho.
-      Antes de cada nota, ouve ela por dentro.</p>
+      <p class="small" id="ss-hint">Precisa do microfone liberado e, se der, fone.
+      Canta grau por grau, o app avança sozinho. Antes de cada nota, ouve ela por dentro.</p>
       <div id="ss-feedback"></div>
       <button class="btn primary block" id="ss-start" style="margin-top:20px">
         ▶ Nova frase pra cantar</button>
@@ -4480,6 +4603,7 @@ function viewSightSinging() {
     const anchor = [1,4,5,1].map(d => T.chordFor(key,d));
     currentSeq = A.playSequence(anchor, { bpm:96, beatsPerChord:2, instrument:'piano', bass:true });
     await currentSeq.promise;
+    if (!vivo()) return;
     $('ss-reveal').disabled = false;
     askNote();
   }
@@ -4502,7 +4626,7 @@ function viewSightSinging() {
       listening = false;
       if (samples.length < 10) {
         $('ss-status').textContent = 'Não ouvi direito — chega perto do microfone e canta de novo';
-        setTimeout(()=>{ if (route.name==='leitura') listenNote(); }, 900);
+        setTimeout(()=>{ if (vivo()) listenNote(); }, 900);
         return;
       }
       const byClass = {};
@@ -4517,7 +4641,7 @@ function viewSightSinging() {
       ST.recordAnswer({ degree:expected, answered:sungDegree||null, correct:hit, type:'leitura' });
       A.playNote(scaleNote(key,expected), { instrument:'piano', dur:0.7, gain:hit?0.85:1.1 });
       pos++; renderSlots();
-      setTimeout(()=>{ if (route.name==='leitura') askNote(); }, 800);
+      setTimeout(()=>{ if (vivo()) askNote(); }, 800);
     };
     tick();
   }
@@ -4549,7 +4673,7 @@ function viewSightSinging() {
     newRound();
   };
   $('ss-reveal').onclick = () => { listening = false; if (raf) cancelAnimationFrame(raf);
-    playPhrase(); setTimeout(()=>{ if (route.name==='leitura' && pos<melody.length) askNote(); },
+    playPhrase(); setTimeout(()=>{ if (vivo() && pos<melody.length) askNote(); },
       melody.length*620+700); };
   const obs = new MutationObserver(()=>{ if (route.name!=='leitura'){ cleanup(); obs.disconnect(); } });
   obs.observe(app,{childList:true});
@@ -4782,6 +4906,7 @@ function viewMic() {
 
 // Ditado melódico completo (montar nota por nota)
 function viewDitadoCompleto() {
+  const meuSeq = viewSeq, vivo = () => meuSeq === viewSeq;
   let nivel = route.params.nivel || 1, key = null, frase = null, resposta = [], corrigido = false;
   app.innerHTML = `<div class="view">${header('ditado melódico')}
     <h1>Ditado melódico completo</h1>
@@ -4854,10 +4979,14 @@ function viewDitadoCompleto() {
     $('dc-status').textContent = `Frase de ${frase.graus.length} notas em ${key.name} · nível ${nivel}`;
     renderSlots();
     await tocarFrase(frase.graus, true);
+    if (!vivo()) return;
     $('dc-status').textContent = 'Agora monta a frase nos graus, na ordem.';
   };
-  $('dc-trecho1').onclick = () => frase && tocarFrase(ESC.trecho(frase.graus, 0, Math.ceil(frase.graus.length / 2)), false);
-  $('dc-trecho2').onclick = () => frase && tocarFrase(ESC.trecho(frase.graus, Math.floor(frase.graus.length / 2), frase.graus.length), false);
+  const trecho = (a, b) => () => frase
+    ? tocarFrase(ESC.trecho(frase.graus, a(), b()), false)
+    : toast('Primeiro ouve a frase inteira — depois os trechos liberam.');
+  $('dc-trecho1').onclick = trecho(() => 0, () => Math.ceil(frase.graus.length / 2));
+  $('dc-trecho2').onclick = trecho(() => Math.floor(frase.graus.length / 2), () => frase.graus.length);
   $('dc-apagar').onclick = () => { resposta.pop(); $('dc-corrigir').disabled = true; renderSlots(); };
   $('dc-corrigir').onclick = () => {
     const r = ESC.corrigirDitado(frase.graus, resposta);
@@ -4877,6 +5006,7 @@ function viewDitadoCompleto() {
 
 // Leitura rítmica: padrão com figuras, bater de volta com metrônomo
 function viewRitmoLeitura() {
+  const meuSeq = viewSeq, vivo = () => meuSeq === viewSeq;
   let nivel = route.params.nivel || 1, padrao = null, toques = [], aceitando = false, inicioMs = 0;
   app.innerHTML = `<div class="view">${header('leitura rítmica')}
     <h1>Leitura rítmica</h1>
@@ -4925,18 +5055,20 @@ function viewRitmoLeitura() {
     const t0 = beatsCompasso * beatMs / 1000;
     padrao.tempos.forEach(t => clique(t0 + t * beatMs / 1000, t === 0));
     await sleep((t0 + padrao.duracaoBeats * beatMs / 1000) * 1000 + 400);
+    if (!vivo()) return; // saiu da tela durante o padrão
     // tua vez: contagem de novo e o relógio começa no tempo 1
     $('rl-status').textContent = 'Contagem… prepara pra bater';
     for (let i = 0; i < beatsCompasso; i++) {
       clique(i * beatMs / 1000, i === 0);
-      setTimeout(() => { const p = $('rl-pulso');
+      setTimeout(() => { const p = $('rl-pulso'); if (!p || !vivo()) return;
         p.classList.add('batida'); if (i === 0) p.classList.add('acentuada');
         setTimeout(() => p.classList.remove('batida', 'acentuada'), 140); }, i * beatMs);
     }
     await sleep(beatsCompasso * beatMs);
+    if (!vivo()) return;
     inicioMs = Date.now(); aceitando = true;
     $('rl-status').textContent = `Bate as ${padrao.tempos.length} batidas no lugar`;
-    setTimeout(() => { if (aceitando) julgar(); },
+    setTimeout(() => { if (aceitando && vivo()) julgar(); },
       padrao.duracaoBeats * beatMs + 900);
   };
   $('rl-pad').onclick = () => {
@@ -4963,7 +5095,8 @@ function viewRitmoLeitura() {
 
 // Ferramentas do músico
 function viewFerramentas() {
-  const aba = route.params.ferramenta || 'metronomo';
+  const aba = ['metronomo','afinador','tom','transpositor','campo','piano']
+    .includes(route.params.ferramenta) ? route.params.ferramenta : 'metronomo';
   app.innerHTML = `<div class="view">${header('ferramentas')}
     <h1>Ferramentas do músico</h1>
     <p style="margin:8px 0 16px">O que tu precisa no ensaio, sem sair do app.</p>
@@ -5059,10 +5192,17 @@ function ferrMetronomo(corpo) {
       const intervalos = taps.slice(1).map((t, i) => t - taps[i]);
       bpm = ESC.bpmValido(Math.round(60000 / (intervalos.reduce((a, b) => a + b, 0) / intervalos.length)));
       atualiza();
+      $('met-tap').textContent = `Tap tempo: ${bpm} bpm — continua batendo pra ajustar`;
+    } else {
+      $('met-tap').textContent = `Tap tempo: bate mais ${3 - taps.length}x no andamento…`;
     }
   };
   const obs = new MutationObserver(() => {
-    if (route.name !== 'ferramentas') { clearInterval(timer); obs.disconnect(); }
+    // sai da rota OU troca de ferramenta (mesma rota, corpo novo): sem isso
+    // o metrônomo continua clicando fantasma por cima da outra ferramenta
+    if (route.name !== 'ferramentas' || !document.getElementById('met-pulso')) {
+      clearInterval(timer); obs.disconnect();
+    }
   });
   obs.observe(app, { childList: true });
 }
@@ -5276,7 +5416,9 @@ function viewJornal() {
     </div>
     <div class="revista-grade">
       ${visiveis.map(a => capaCardArtigo(a, estado)).join('')
-        || '<div class="empty-state"><h3>Nada por aqui</h3><p>Troca a busca ou o tema.</p></div>'}
+        || (tema === 'favoritos' && !termo
+          ? '<div class="empty-state"><h3>Nenhum favorito ainda</h3><p>Abre uma matéria e toca em “Favoritar” — ela fica guardada aqui.</p></div>'
+          : '<div class="empty-state"><h3>Nada por aqui</h3><p>Troca a busca ou o tema.</p></div>')}
     </div>
   </div>`;
   bindHeader();
@@ -5380,6 +5522,7 @@ function viewArtigo() {
     });
   }
   function montarQuadro(c) {
+    if (!$('av-teclado')) return;
     const acordes = c.som ? acordesDoExemplo(c.som) : [];
     const faixa = CV.faixaTeclado(acordes.flatMap(a => a.notes));
     $('av-teclado').innerHTML = CV.tecladoSVG({ inicio: faixa.inicio, ativas: [] });
@@ -5391,6 +5534,7 @@ function viewArtigo() {
     $('av-kicker').textContent = c.som ? 'Demonstração sincronizada' : 'O Tom apresenta';
   }
   function acender(i, acorde) {
+    if (!$('av-teclado')) return;
     const inicio = Number($('av-teclado').dataset.inicio || 48);
     const notas = (acorde && acorde.notes) || [];
     $('av-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: notas,
@@ -5413,6 +5557,7 @@ function viewArtigo() {
     atualizarControles();
   }
   function mostrarCena() {
+    if (!$('av-mascote')) return;
     const c = cenas[cena];
     $('av-mascote').innerHTML = VA.mascoteSVG(c.mascote || 'neutro');
     $('av-legenda').textContent = c.legenda;
@@ -5439,7 +5584,7 @@ function viewArtigo() {
       await playExemploAula(c.som, { onChord: (i, acorde) => {
         if (minha === geracao && tocando) acender(i, acorde);
       } });
-      if (!tocando || minha !== geracao) return;
+      if (!tocando || minha !== geracao || !$('av-teclado')) return;
       const inicio = Number($('av-teclado').dataset.inicio || 48);
       $('av-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: [] });
     }
@@ -5486,11 +5631,14 @@ function viewArtigo() {
   document.getElementById('artigo-voltar').onclick = () => { parar(); go('jornal'); };
   app.querySelectorAll('[data-artigo]').forEach(b => b.onclick = () => { parar();
     go('artigo', { id: b.dataset.artigo }); });
-  document.getElementById('artigo-fav').onclick = () => {
+  document.getElementById('artigo-fav').onclick = e => {
     const e2 = jornalEstado();
-    e2.favoritos = e2.favoritos.includes(artigo.id)
-      ? e2.favoritos.filter(x => x !== artigo.id) : [...e2.favoritos, artigo.id];
-    lsSet('harmonic-jornal', e2); render();
+    const agoraFav = !e2.favoritos.includes(artigo.id);
+    e2.favoritos = agoraFav
+      ? [...e2.favoritos, artigo.id] : e2.favoritos.filter(x => x !== artigo.id);
+    lsSet('harmonic-jornal', e2);
+    e.currentTarget.textContent = agoraFav ? 'Favoritado' : 'Favoritar';
+    e.currentTarget.setAttribute('aria-pressed', String(agoraFav));
   };
   const treinar = document.getElementById('artigo-treinar');
   if (treinar) treinar.onclick = () => { parar(); goExercise(artigo.treinar.type); };
@@ -5661,6 +5809,7 @@ function viewVideoaula() {
   }
   // Acende tecla(s), pauta e grau do acorde que está soando agora.
   function acenderAcorde(i, acorde) {
+    if (!document.getElementById('va-teclado')) return;
     const inicio = Number($('va-teclado').dataset.inicio || 48);
     const notas = (acorde && acorde.notes) || [];
     const baixo = acorde && notas.includes(acorde.bass) ? acorde.bass : null;
@@ -5673,6 +5822,7 @@ function viewVideoaula() {
     });
   }
   function apagarQuadro() {
+    if (!$('va-teclado')) return; // saiu da tela com a cena tocando
     const inicio = Number($('va-teclado').dataset.inicio || 48);
     $('va-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: [] });
     app.querySelectorAll('[data-grau-idx]').forEach(el =>
@@ -5685,6 +5835,7 @@ function viewVideoaula() {
     atualizarControles();
   }
   function mostrarCena() {
+    if (!document.getElementById('va-mascote')) return;
     const c = cenas[cena];
     $('va-mascote').innerHTML = VA.mascoteSVG(c.mascote || 'neutro');
     $('va-legenda').textContent = c.legenda || c.fala;
@@ -5725,6 +5876,7 @@ function viewVideoaula() {
     else { parar(); verificacao(); }
   }
   function verificacao() {
+    if (!document.getElementById('va-verificacao')) return;
     const vistas = new Set(lsGet('harmonic-videoaulas', []));
     vistas.add(aula.id); lsSet('harmonic-videoaulas', [...vistas]);
     const p = lsGet('harmonic-videoaula-progresso', {});

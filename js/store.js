@@ -30,6 +30,7 @@ const defaultState = () => ({
   custom: [],              // progressões criadas {name, degrees, keyId}
   favorites: [],           // ids de progressões favoritas
   respostasLog: [],        // evolução: [{d:'YYYY-MM-DD', grau:1..7, ok:boolean}]
+  onboarding: null,        // primeiro uso {done, objetivo, date} — null = nunca viu
 });
 
 // ---------- validação leve ----------
@@ -139,6 +140,12 @@ function sanitizeProfile(v) {
     && intMin(tc.b, 0, 0) >= 1 && intMin(tc.b, 0, 0) <= 7
     ? { a: Math.round(tc.a), b: Math.round(tc.b), count: numMin(tc.count) }
     : null;
+  // perfil sem o essencial (nota, habilidades, nível, data válida) não é
+  // perfil: cai pra null e a tela manda refazer o teste, em vez de quebrar
+  if (typeof p.overall !== 'number' || !Object.keys(p.skills).length ||
+      typeof p.level !== 'string' || !p.level ||
+      typeof p.date !== 'string' || Number.isNaN(Date.parse(p.date)))
+    return null;
   return p;
 }
 
