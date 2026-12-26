@@ -469,3 +469,65 @@ export function buscarArtigos(termo, tema) {
     return palavras.every(p => texto.includes(p));
   });
 }
+
+/**
+ * Roteiro falado do vídeo do Tom pra um artigo: abertura apresentando a
+ * matéria, explicação parágrafo a parágrafo (do próprio corpo do artigo),
+ * demonstração sonora sincronizada (demo ou A/B) e fechamento convidando
+ * pra treinar. Cena: { fala, legenda, destaque, mascote, som? } — mesmo
+ * formato das cenas das videoaulas, pro player reaproveitar a cena.
+ */
+export function roteiroArtigo(artigo) {
+  if (!artigo) return [];
+  const primeiraFrase = texto => {
+    const limpo = String(texto || '').trim();
+    const corte = limpo.search(/[.!?]\s/);
+    const frase = corte > 30 ? limpo.slice(0, corte + 1) : limpo;
+    return frase.length > 110 ? frase.slice(0, 107).trimEnd() + '…' : frase;
+  };
+  const cenas = [{
+    fala: `Fala, pessoal! Aqui é o Tom, com a matéria de hoje do Jornal: ${artigo.titulo}. ${artigo.resumo}`,
+    legenda: artigo.titulo,
+    destaque: 'A matéria de hoje',
+    mascote: 'falando',
+  }];
+  const estados = ['neutro', 'apontando', 'falando', 'ritmo'];
+  (artigo.corpo || []).forEach((par, i) => cenas.push({
+    fala: par,
+    legenda: primeiraFrase(par),
+    destaque: i === 0 ? 'Entende o conceito' : 'E tem mais',
+    mascote: estados[i % estados.length],
+  }));
+  if (artigo.demoAB) {
+    cenas.push({
+      fala: `Agora ouve comigo. Primeiro lado: ${artigo.demoAB.rotuloA}. Repara no teclado acendendo junto.`,
+      legenda: artigo.demoAB.rotuloA,
+      destaque: 'Demonstração · lado A',
+      mascote: 'apontando',
+      som: artigo.demoAB.a,
+    }, {
+      fala: `E agora o outro lado: ${artigo.demoAB.rotuloB}. Compara com o que tu acabou de ouvir.`,
+      legenda: artigo.demoAB.rotuloB,
+      destaque: 'Demonstração · lado B',
+      mascote: 'ritmo',
+      som: artigo.demoAB.b,
+    });
+  } else if (artigo.demo) {
+    cenas.push({
+      fala: `Agora ouve a demonstração: ${artigo.demo.titulo}. ${artigo.demo.descricao || ''} Repara no teclado acendendo junto.`,
+      legenda: artigo.demo.titulo,
+      destaque: 'Demonstração no teclado',
+      mascote: 'apontando',
+      som: artigo.demo,
+    });
+  }
+  cenas.push({
+    fala: artigo.treinar
+      ? `E aí, sentiu? Pra fixar de verdade, treina isso agora: ${artigo.treinar.label}. O botão tá logo abaixo do vídeo. Até a próxima matéria!`
+      : 'E aí, sentiu? Relê a matéria aqui embaixo com calma e ouve a demonstração de novo. Até a próxima!',
+    legenda: artigo.treinar ? artigo.treinar.label : 'Até a próxima matéria',
+    destaque: 'Agora é contigo',
+    mascote: 'acerto',
+  });
+  return cenas;
+}

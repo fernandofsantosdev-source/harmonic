@@ -17,7 +17,7 @@ const EX = (titulo, descricao, opts = {}) => ({ titulo, descricao, ...opts });
 
 export const CURSOS = [
   {
-    id: 'fundamentos', ico: '◎', accent: '#ff7a1a', nivel: 'Começa aqui',
+    id: 'fundamentos', ico: '◎', accent: '#ff7a00', nivel: 'Começa aqui',
     titulo: 'Fundamentos do ouvido e da tonalidade',
     descricao: 'Antes de qualquer exercício: o que é ouvir função, o que é a “casa” da música e como se estuda ouvido sem decorar cifra.',
     modulos: [
@@ -250,7 +250,7 @@ export const CURSOS = [
   },
 
   {
-    id: 'funcoes-cadencias', ico: 'ƒ', accent: '#2dd4bf', nivel: 'Essencial',
+    id: 'funcoes-cadencias', ico: 'ƒ', accent: '#c9ccd1', nivel: 'Essencial',
     titulo: 'Funções e cadências: como a frase termina',
     descricao: 'Tônica, subdominante e dominante como enredo — e as cadências que pontuam a música: ponto final, vírgula, amém e engano.',
     modulos: [
@@ -351,7 +351,7 @@ export const CURSOS = [
     ],
   },
   {
-    id: 'campo-menor', ico: '◐', accent: '#a78bfa', nivel: 'Intermediário',
+    id: 'campo-menor', ico: '◐', accent: '#d7dade', nivel: 'Intermediário',
     titulo: 'Campo menor: a casa de coração apertado',
     descricao: 'Relativa menor, graus do menor, o V maior do harmônico e as progressões de sofrência, hino menor e descida andaluza.',
     modulos: [
@@ -438,7 +438,7 @@ export const CURSOS = [
     ],
   },
   {
-    id: 'ritmo', ico: '♩', accent: '#4ade80', nivel: 'Essencial',
+    id: 'ritmo', ico: '♩', accent: '#ffb020', nivel: 'Essencial',
     titulo: 'Ritmo, métrica e andamento',
     descricao: 'Pulso, BPM, compasso e subdivisão: o chão onde a harmonia pisa. Sem tempo, grau certo no lugar errado continua errado.',
     modulos: [
@@ -524,7 +524,7 @@ export const CURSOS = [
     ],
   },
   {
-    id: 'melodia-ditado', ico: '♪', accent: '#38bdf8', nivel: 'Intermediário',
+    id: 'melodia-ditado', ico: '♪', accent: '#9aa0a6', nivel: 'Intermediário',
     titulo: 'Melodia, intervalos e ditado',
     descricao: 'Da distância entre duas notas ao ditado cantado: ouvir a melodia por dentro, cantar de volta e ler sem instrumento.',
     modulos: [

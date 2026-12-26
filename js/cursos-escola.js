@@ -11,7 +11,7 @@ const EX_ESC = (titulo, descricao, opts = {}) => ({ titulo, descricao, ...opts }
 
 export const CURSOS_ESCOLA = [
   {
-    id: 'leitura-partitura', ico: '𝄞', accent: '#f472b6', nivel: 'Escola',
+    id: 'leitura-partitura', ico: '𝄞', accent: '#e85d00', nivel: 'Escola',
     titulo: 'Leitura de partitura sem medo',
     descricao: 'Pauta, claves de sol e de fá, figuras, pausas, compasso, acidentes e armadura — ler nota escrita e transformar em som, passo a passo.',
     modulos: [
@@ -101,7 +101,7 @@ export const CURSOS_ESCOLA = [
     ],
   },
   {
-    id: 'intervalos-escalas', ico: '↕', accent: '#38bdf8', nivel: 'Escola',
+    id: 'intervalos-escalas', ico: '↕', accent: '#9aa0a6', nivel: 'Escola',
     titulo: 'Intervalos e escalas completos',
     descricao: 'Da segunda à oitava com qualidade certa, escalas maior e menores em todas as formas, e os modos gregos do jeito que se usa tocando.',
     modulos: [
@@ -191,7 +191,7 @@ export const CURSOS_ESCOLA = [
     ],
   },
   {
-    id: 'harmonia-avancada', ico: '⇄', accent: '#a78bfa', nivel: 'Escola · avançado',
+    id: 'harmonia-avancada', ico: '⇄', accent: '#d7dade', nivel: 'Escola · avançado',
     titulo: 'Harmonia avançada: sair do campo sem se perder',
     descricao: 'Dominantes secundárias, empréstimo modal, modulação, ii–V–I com sétimas e o substituto tritonal — as cores que aparecem quando a música sai do campo harmônico.',
     modulos: [
@@ -356,7 +356,7 @@ export const CURSOS_ESCOLA = [
     ],
   },
   {
-    id: 'cifras-culto', ico: '✦', accent: '#4ade80', nivel: 'Aplicado · culto',
+    id: 'cifras-culto', ico: '✦', accent: '#ffb020', nivel: 'Aplicado · culto',
     titulo: 'Cifras no culto: ler, transpor e servir a voz',
     descricao: 'Ler cifra sem travar, transpor pro tom do vocalista, usar capotraste com inteligência, pensar em graus e antecipar a subida de meio tom.',
     modulos: [

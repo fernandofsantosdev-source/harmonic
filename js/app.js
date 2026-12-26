@@ -13,9 +13,11 @@ import * as MIC from './ouvido-mic.js';
 import * as ESC from './escola.js';
 import * as CU2 from './cursos-escola.js';
 import * as JR from './jornal.js';
+import * as CP from './capas.js'; // capas SVG (namespace CP, depois de JR no bundle)
 import * as VA from './videoaulas.js';
 import * as VALA from './videoaulas-longas-a.js';
 import * as VALB from './videoaulas-longas-b.js';
+import * as CV from './cena-videoaula.js'; // cena da videoaula (namespace CV, depois de VALB no bundle)
 
 // Todos os cursos didáticos: ouvido (cursos.js) + escola (cursos-escola.js)
 const TODOS_CURSOS = () => [...CU.CURSOS, ...CU2.CURSOS_ESCOLA];
@@ -35,6 +37,7 @@ const ICONES = {
   ferramentas: icoSVG('<path d="M14 7a4 4 0 0 1 5-4l-3 3 2 2 3-3a4 4 0 0 1-5 5L7 19a2 2 0 0 1-3-3l9-9z"/>'),
   escola: icoSVG('<path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11v5c0 1.5 10 1.5 10 0v-5"/>'),
   video: icoSVG('<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>'),
+  ajustes: icoSVG('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>'),
 };
 
 const app = document.getElementById('app');
@@ -55,8 +58,8 @@ function stopAudio() {
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 const settings = () => ST.S().settings;
-const PATH_ACCENTS = { completo:'#ff7a1a', gospel:'#ffb020', forro:'#4ade80',
-  conservatorio:'#2dd4bf', bossa:'#38bdf8', pop:'#f472b6', sertanejo:'#f59e0b' };
+const PATH_ACCENTS = { completo:'#ff7a00', gospel:'#ffb020', forro:'#e85d00',
+  conservatorio:'#c9ccd1', bossa:'#9aa0a6', pop:'#d7dade', sertanejo:'#ffb020' };
 const waveBars = () => Array.from({length: 36}, (_, i) => {
   const h = 22 + Math.round(66 * Math.abs(Math.sin(i * 0.62)) * (0.55 + 0.45 * Math.sin(i * 1.7)));
   return `<i style="height:${h}%;animation-delay:${(i * 0.055).toFixed(2)}s"></i>`;
@@ -127,13 +130,10 @@ function render() {
 }
 function header(sub = 'sente a harmonia') {
   return `<div class="topbar">
-    <div class="logo-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 512 512">
-      <path d="M40 256 Q110 140 180 256 T320 256 T460 256" fill="none" stroke="#ff7a1a" stroke-width="34" stroke-linecap="round"/>
-      <path d="M40 330 Q110 250 180 330 T320 330 T460 330" fill="none" stroke="#2dd4bf" stroke-width="22" stroke-linecap="round"/>
-    </svg></div>
+    <div class="logo-img" aria-hidden="true"><img src="logo-oficial-icone.png" alt="" width="52" height="52"></div>
     <div><div class="wordmark">HARM<span>O</span>NIC</div><div class="tagline">${esc(sub)}</div></div>
     <div class="spacer"></div>
-    <button class="icon-btn" id="h-settings" aria-label="Ajustes">⚙</button>
+    <button class="icon-btn" id="h-settings" aria-label="Ajustes">${ICONES.ajustes}</button>
   </div>`;
 }
 function bindHeader() {
@@ -150,12 +150,33 @@ function viewHome() {
   const ranking = ST.degreeRanking().sort((a,b) => a.n - b.n);
   const totalSeen = ranking.reduce((x,d) => x + d.seen, 0);
   app.innerHTML = `<div class="view">${header()}
-    <section class="hero">
-      <h1>Sentir antes<br><span class="orange">de decorar.</span></h1>
-      <p>Repouso, movimento, tensão e resolução — o professor explica, toca o exemplo,
-      tu tenta reconhecer e a correção diz o porquê. Sem depender de cifra.</p>
-      <div class="wave" aria-hidden="true">${waveBars()}</div>
+    <section class="brand-hero">
+      <div>
+        <p class="kicker">Percepção harmônica pelo ouvido</p>
+        <h1 style="margin-top:10px">Sentir antes<br><span class="orange">de decorar.</span></h1>
+        <p>Repouso, movimento, tensão e resolução — o professor explica, toca o exemplo,
+        tu tenta reconhecer e a correção diz o porquê. Sem depender de cifra.</p>
+        <div class="brand-slogan" aria-label="Percepção, harmonia, evolução">
+          <span class="selo">Percepção</span><span class="selo teal">Harmonia</span><span class="selo ambar">Evolução</span>
+        </div>
+      </div>
+      <div class="brand-logo"><img src="logo-oficial.png" alt="Logo oficial do HARMONIC: H prata com faixa laranja e barrinhas de som sobre preto, slogan Percepção, Harmonia, Evolução" width="392" height="392"></div>
     </section>
+
+    ${(() => { const plano = PR.planoDoDia(s, { cursos: TODOS_CURSOS(), musicas: MU.MUSICAS });
+      return `<section class="plano-dia" aria-label="Plano de hoje">
+        <div>
+          <p class="kicker">Plano de hoje · professor</p>
+          <h2>${esc((plano[0] || {}).titulo || 'Sessão curta e misturada')}</h2>
+          <p>Revisão, tua confusão, próxima aula e música — na ordem certa, sem tu precisar montar a sessão.</p>
+          <ol class="plano-passos">
+            ${plano.slice(0, 3).map((b, i) => `<li><span class="num">${i + 1}</span>
+              <span>${esc(b.titulo)}<small>${b.minutos ? '±' + b.minutos + ' min · ' : ''}${esc(b.desc || '')}</small></span></li>`).join('')}
+          </ol>
+          <button class="btn" id="home-daily">Começar o plano de hoje</button>
+        </div>
+        <div class="plano-tom" aria-hidden="true">${VA.mascoteSVG('ritmo')}</div>
+      </section>`; })()}
 
     ${(() => { const prox = proximaAula(); const conf = ST.topConfusion();
       return `${prox ? `<button class="menu-item" id="home-proxima" style="margin-top:18px;--accent:#ff7a1a">
@@ -163,7 +184,7 @@ function viewHome() {
         <div style="flex:1"><h3>${ST.progressoAulas(TODOS_CURSOS().flatMap(c => aulasDe(c).map(a => a.id))).done ? 'Continuar a aula' : 'Tua primeira aula'}: ${esc(prox.aula.titulo)}</h3>
         <p>${esc(prox.curso.titulo)} — ${esc(prox.aula.objetivo)}</p></div>
         <span class="arrow">›</span></button>` : ''}
-      ${conf ? `<button class="menu-item" id="home-confusao" style="margin-top:14px;--accent:#2dd4bf">
+      ${conf ? `<button class="menu-item" id="home-confusao" style="margin-top:14px;--accent:#c9ccd1">
         <div class="ico">⇄</div>
         <div style="flex:1"><h3>Tu confunde ${T.degreeInfo(conf.a).roman} com ${T.degreeInfo(conf.b).roman}</h3>
         <p>Detectado no teu histórico (${conf.count} trocas). Aula e comparação feitas pra esse par.</p></div>
@@ -174,21 +195,13 @@ function viewHome() {
     cada aula explica o conceito, toca exemplos guiados e só depois manda pro treino.
     ${(() => { const p = ST.progressoAulas(TODOS_CURSOS().flatMap(c => aulasDe(c).map(a => a.id)));
       return p.done ? `Tu já concluiu ${p.done} de ${p.total} aulas (${p.pct}%).` : `${TODOS_CURSOS().reduce((n,c)=>n+aulasDe(c).length,0)} aulas em ${TODOS_CURSOS().length} cursos.`; })()}</p>
-    <div class="grid">
-      ${CU.CURSOS.slice(0, 3).map(c => { const aulas = CU.aulasDoCurso(c);
-        const p = ST.progressoAulas(aulas.map(a => a.id));
-        return `<button class="menu-item" data-curso="${c.id}" style="--accent:${c.accent}">
-          <div class="ico">${c.ico}</div>
-          <div style="flex:1"><h3>${esc(c.titulo)}</h3>
-          <p>${esc(c.descricao)}</p>
-          <p class="tiny" style="margin-top:6px">${c.nivel} · ${aulas.length} aulas · ${p.done}/${p.total} concluídas</p>
-          <div class="progress" style="margin-top:8px"><div style="width:${p.pct}%"></div></div></div>
-          <span class="arrow">›</span></button>`; }).join('')}
+    <div class="revista-grade">
+      ${CU.CURSOS.slice(0, 3).map(cursoCard).join('')}
     </div>
     <button class="btn ghost block" id="home-cursos" style="margin-top:14px">
       Ver todos os ${TODOS_CURSOS().length} cursos →</button>
 
-    <div class="card" style="margin-top:16px">
+    <div class="card stat-card" style="margin-top:16px">
       <div class="row" style="justify-content:space-between">
         <div><div class="stat-label">Meta de hoje</div>
         <div class="stat-num">${fmtMin(todaySec)} <span class="small">/ ${settings().goalMin}min</span></div></div>
@@ -203,15 +216,15 @@ function viewHome() {
     </div>
 
     <div class="grid cols2" style="margin-top:14px">
-      <div class="card"><div class="stat-label">Grau mais forte</div>
+      <div class="card stat-card teal"><div class="stat-label">Grau mais forte</div>
         <div class="stat-num">${strong ? T.degreeInfo(strong.n).roman : '—'}</div>
         <p class="small">${strong ? `${Math.round(strong.rate*100)}% de reconhecimento` : 'Faz alguns exercícios pra descobrir.'}</p></div>
-      <div class="card"><div class="stat-label">Maior dificuldade</div>
+      <div class="card stat-card ambar"><div class="stat-label">Maior dificuldade</div>
         <div class="stat-num">${weak ? T.degreeInfo(weak.n).roman : '—'}</div>
         <p class="small">${weak ? `${Math.round(weak.rate*100)}% — o treino adaptativo já foca nele.` : 'Sem dados ainda.'}</p></div>
     </div>
 
-    <h2>Reconhecimento por grau</h2>
+    <h2 class="sec-teal">Reconhecimento por grau</h2>
     <div class="card"><div class="bars">
       ${ranking.map(d => `<div class="bar-row">
         <span class="roman">${T.degreeInfo(d.n).roman}</span>
@@ -220,19 +233,13 @@ function viewHome() {
     </div>
     <p class="tiny" style="margin-top:12px">${totalSeen} respostas registradas · tempo total de treino: ${fmtMin(s.totalSeconds)}</p></div>
 
-    <button class="menu-item" id="home-daily" style="margin-top:22px;--accent:#ff7a1a">
-      <div class="ico">↻</div>
-      <div style="flex:1"><h3>Plano de hoje · professor</h3>
-      <p>${esc((PR.planoDoDia(s, { cursos: TODOS_CURSOS(), musicas: MU.MUSICAS })[0] || {}).titulo || 'Sessão curta e misturada')}.
-      Revisão, tua confusão, próxima aula e música — na ordem certa.</p></div>
-      <span class="arrow">›</span></button>
     ${ST.S().profile
-      ? `<button class="menu-item" id="home-profile" style="margin-top:14px;--accent:#2dd4bf">
+      ? `<button class="menu-item" id="home-profile" style="margin-top:14px;--accent:#c9ccd1">
           <div class="ico">◎</div>
           <div style="flex:1"><h3>Teu perfil: ${esc(ST.S().profile.level)} · ${ST.S().profile.overall}%</h3>
           <p>Análise por habilidade, graus fortes/fracos e teu plano. Toca pra ver ou refazer o teste.</p></div>
           <span class="arrow">›</span></button>`
-      : `<button class="menu-item" id="home-profile" style="margin-top:14px;--accent:#2dd4bf">
+      : `<button class="menu-item" id="home-profile" style="margin-top:14px;--accent:#c9ccd1">
           <div class="ico">◎</div>
           <div style="flex:1"><h3>Primeiro: descobre teu nível</h3>
           <p>Teste de 18 perguntas que cria teu perfil do ouvido e diz exatamente por onde começar.</p></div>
@@ -253,26 +260,37 @@ function viewHome() {
       Começa pelo I e pelo V — a base de tudo.</p></div>
       <span class="arrow">›</span></button>
 
-    <h2>Escola, jornal e videoaulas</h2>
-    <div class="grid">
-      <button class="menu-item" id="home-escola" style="--accent:#2dd4bf">
+    <h2 class="sec-ambar">Escola, jornal e videoaulas</h2>
+    ${(() => { const art = JR.artigoDoDia(new Date().toISOString().slice(0,10));
+      return `<button class="destaque-jornal" id="home-jornal">
+        <span class="capa">${CP.capaArtigoSVG(art)}</span>
+        <span class="corpo">
+          <span class="selo">Jornal · artigo do dia</span>
+          <h3>${esc(art.titulo)}</h3>
+          <p>${esc(art.resumo)}</p>
+          <p style="margin-top:12px;font-weight:850;color:var(--laranja)">Ler a edição de hoje ›</p>
+        </span></button>`; })()}
+    <div class="tom-faixa">
+      <div class="tom-arte" aria-hidden="true">${VA.mascoteSVG('apontando')}</div>
+      <div>
+        <p class="kicker teal">Videoaulas com o Tom</p>
+        <h3>O maestro explica, toca e pergunta</h3>
+        <p>Aula guiada cena a cena, com narração, exemplo tocado na hora que ele menciona
+        e pausa pra tu responder antes da correção.</p>
+        <button class="btn teal" id="home-videoaulas" style="margin-top:14px">Assistir com o Tom</button>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <button class="menu-item" id="home-escola" style="--accent:#c9ccd1">
         <div class="ico">${ICONES.escola}</div>
         <div style="flex:1"><h3>Escola Completa</h3>
         <p>Trilha de ouvido, teoria, ritmo e leitura em 6 níveis.</p></div><span class="arrow">›</span></button>
-      <button class="menu-item" id="home-jornal" style="--accent:#ff7a1a">
-        <div class="ico">${ICONES.jornal}</div>
-        <div style="flex:1"><h3>Jornal: ${esc(JR.artigoDoDia(new Date().toISOString().slice(0,10)).titulo)}</h3>
-        <p>Artigo do dia, com demonstração sonora.</p></div><span class="arrow">›</span></button>
-      <button class="menu-item" id="home-videoaulas" style="--accent:#ff7a1a">
-        <div class="ico">${ICONES.video}</div>
-        <div style="flex:1"><h3>Videoaulas com o mascote</h3>
-        <p>Aula guiada cena a cena, com narração e exemplo tocado na hora.</p></div><span class="arrow">›</span></button>
-      <button class="menu-item" id="home-ferramentas" style="--accent:#2dd4bf">
+      <button class="menu-item" id="home-ferramentas" style="--accent:#ffb020">
         <div class="ico">${ICONES.ferramentas}</div>
         <div style="flex:1"><h3>Ferramentas do músico</h3>
         <p>Metrônomo, afinador, transpositor, campo harmônico e piano.</p></div><span class="arrow">›</span></button>
     </div>
-    <h2>Caminhos de ouvido</h2>
+    <h2 class="sec-teal">Caminhos de ouvido</h2>
     <p class="small" style="margin-bottom:12px">Cada estilo treina o ouvido do seu jeito:
     progressões, timbre, andamento e tonalidades típicas.</p>
     <div class="grid cols2">
@@ -282,7 +300,7 @@ function viewHome() {
         <div><h3>${p.name}</h3><p>${p.tagline}</p></div><span class="arrow">›</span></button>`).join('')}
     </div>
 
-    <h2>Últimas sessões</h2>
+    <h2 class="sec-ambar">Últimas sessões</h2>
     <div class="card">${s.sessions.length ? s.sessions.slice(0,5).map(x => `
       <div class="switch-row"><div><strong>${esc(x.type)}</strong>
       <div class="tiny">${new Date(x.date).toLocaleDateString('pt-BR')} · ${fmtMin(x.seconds)}${x.total?` · ${x.correct}/${x.total} acertos`:''}</div></div>
@@ -503,14 +521,18 @@ function cursoCard(c) {
   const aulas = CU.aulasDoCurso(c);
   const p = ST.progressoAulas(aulas.map(a => a.id));
   const proxima = aulas.find(a => !ST.aulaConcluida(a.id));
-  return `<button class="menu-item" data-curso="${c.id}" style="--accent:${c.accent}">
-    <div class="ico">${c.ico}</div>
-    <div style="flex:1"><h3>${esc(c.titulo)}</h3><p>${esc(c.descricao)}</p>
-    <p class="tiny" style="margin-top:6px">${esc(c.nivel)} · ${c.modulos.length} módulos ·
-      ${aulas.length} aulas · ${p.done}/${p.total} concluídas (${p.pct}%)
-      ${proxima ? `· próxima: ${esc(proxima.titulo)}` : '· ✓ curso concluído'}</p>
-    <div class="progress" style="margin-top:8px"><div style="width:${p.pct}%"></div></div></div>
-    <span class="arrow">›</span></button>`;
+  return `<button class="curso-card ${p.done === p.total && p.total ? 'concluido' : ''}" data-curso="${c.id}" style="--accent:${c.accent}"
+      aria-label="Curso ${esc(c.titulo)}, ${p.done} de ${p.total} aulas concluídas">
+    <span class="capa">${CP.capaCursoSVG(c)}</span>
+    <span class="corpo">
+      <span class="curso-topo"><span class="selo ${p.done === p.total && p.total ? 'teal' : 'contorno'}">${p.done === p.total && p.total ? 'Concluído' : esc(c.nivel)}</span>
+      <span class="pct-selo">${p.pct}%</span></span>
+      <h3>${esc(c.titulo)}</h3><p>${esc(c.descricao)}</p>
+      <span class="progress" role="progressbar" aria-valuenow="${p.pct}" aria-valuemin="0" aria-valuemax="100"
+        aria-label="Progresso do curso"><div style="width:${p.pct}%"></div></span>
+      <p class="tiny" style="margin-top:9px">${c.modulos.length} módulos · ${aulas.length} aulas · ${p.done}/${p.total} concluídas
+      ${proxima ? `· próxima: ${esc(proxima.titulo)}` : '· curso concluído'}</p>
+    </span></button>`;
 }
 function viewCursos() {
   const todas = TODOS_CURSOS().flatMap(c => aulasDe(c).map(a => a.id));
@@ -531,14 +553,14 @@ function viewCursos() {
     <p class="small" style="margin-bottom:12px">Não são os sete graus de uma vez:
     primeiro sensação, depois função, depois grau, depois música real.</p>
     <div class="grid" style="margin-bottom:8px">
-      ${NIVEIS.map(nv => `<button class="menu-item" data-nivel="${nv.n}" style="--accent:#2dd4bf">
+      ${NIVEIS.map(nv => `<button class="menu-item" data-nivel="${nv.n}" style="--accent:${['#ff7a00','#c9ccd1','#ffb020'][nv.n % 3]}">
         <div class="ico">${nv.n}</div>
         <div style="flex:1"><h3>Nível ${nv.n} · ${esc(nv.titulo)}</h3><p>${esc(nv.desc)}</p></div>
         <span class="arrow">›</span></button>`).join('')}
     </div>
-    <h2>Cursos completos</h2>
-    <div class="grid">${TODOS_CURSOS().map(cursoCard).join('')}</div>
-    <button class="menu-item" id="aprender-escola" style="margin-top:20px;--accent:#2dd4bf">
+    <h2 class="sec-teal">Cursos completos</h2>
+    <div class="revista-grade">${TODOS_CURSOS().map(cursoCard).join('')}</div>
+    <button class="menu-item" id="aprender-escola" style="margin-top:20px;--accent:#c9ccd1">
       <div class="ico">${ICONES.escola}</div>
       <div style="flex:1"><h3>Escola Completa: a trilha</h3>
       <p>Ouvido, teoria, ritmo e leitura juntos, nível por nível — o caminho de quem quer ser músico completo, não só tirar cifra.</p></div>
@@ -554,7 +576,7 @@ function viewCursos() {
       <p>${MU.MUSICAS.length} músicas reais — louvor, pop, sertanejo, forró, MPB, rock e tradicionais.
       Ouve a progressão e responde grau por grau. É o nível 8.</p></div>
       <span class="arrow">›</span></button>
-    <button class="menu-item" id="cursos-trilha" style="margin-top:20px;--accent:#2dd4bf">
+    <button class="menu-item" id="cursos-trilha" style="margin-top:20px;--accent:#c9ccd1">
       <div class="ico">♫</div>
       <div style="flex:1"><h3>Trilha e treino guiado por grau</h3>
       <p>Os sete graus um a um, etapas de comparação, função, reconhecimento e antecipação.</p></div>
@@ -590,8 +612,9 @@ function viewCursoDidatico() {
   let numero = 0;
   app.innerHTML = `<div class="view">${header('curso')}
     <button class="btn ghost small-btn" id="curso-voltar">‹ Todos os cursos</button>
+    <div class="curso-hero-capa" style="margin-top:16px"><div class="capa">${CP.capaCursoSVG(curso)}</div></div>
     <div class="path-hero" style="--accent:${curso.accent};margin-top:16px">
-      <div class="path-ico">${curso.ico}</div>
+      <div class="path-ico" aria-hidden="true">${curso.ico}</div>
       <h1>${esc(curso.titulo)}</h1>
       <div class="tagline2">${esc(curso.nivel)} · ${aulas.length} aulas</div>
       <p style="margin-top:10px">${esc(curso.descricao)}</p>
@@ -619,31 +642,30 @@ function viewCursoDidatico() {
   app.querySelectorAll('[data-aula]').forEach(b =>
     b.onclick = () => go('aula', { cursoId: curso.id, aulaId: b.dataset.aula }));
 }
-function playExemploAula(ex) {
+// Resolve um exemplo sonoro nos acordes que vão soar (mesma regra do
+// playExemploAula) — a cena da videoaula usa pra montar teclado/pauta.
+function acordesDoExemplo(ex) {
+  if (!ex) return [];
+  if (ex.notas) return ex.notas.map(n => ({ notes: [n], bass: n }));
+  if (ex.acordes) return ex.acordes.map(ns => ({ notes: ns, bass: Math.min(...ns) - 12 }));
+  if (ex.menor) {
+    const key = T.MINOR_KEYS.find(k => k.id === ex.keyId) || T.MINOR_KEYS[0];
+    return (ex.graus || [1]).map(g => T.minorChord(key, g, !!ex.setima));
+  }
+  const key = ex.keyId ? T.keyById(ex.keyId) : curKey();
+  return (ex.graus || [1]).map(g => T.chordFor(key, g, { seventh: !!ex.setima }));
+}
+function playExemploAula(ex, opts = {}) {
   A.ensureCtx(); stopAudio();
   const s = settings();
   const bpm = ex.bpm || s.bpm, beats = ex.beats || 4;
   const instrumento = ex.instrumento || s.instrument;
-  let chords;
-  if (ex.notas) {
-    chords = ex.notas.map(n => ({ notes: [n], bass: n }));
-    currentSeq = A.playSequence(chords, { bpm, beatsPerChord: beats,
-      instrument: instrumento, bass: false });
-  } else if (ex.acordes) {
-    chords = ex.acordes.map(ns => ({ notes: ns, bass: Math.min(...ns) - 12 }));
-    currentSeq = A.playSequence(chords, { bpm, beatsPerChord: beats,
-      instrument: instrumento, bass: s.bass, voiceLead: false });
-  } else if (ex.menor) {
-    const key = T.MINOR_KEYS.find(k => k.id === ex.keyId) || T.MINOR_KEYS[0];
-    chords = (ex.graus || [1]).map(g => T.minorChord(key, g, !!ex.setima));
-    currentSeq = A.playSequence(chords, { bpm, beatsPerChord: beats,
-      instrument: instrumento, bass: s.bass });
-  } else {
-    const key = ex.keyId ? T.keyById(ex.keyId) : curKey();
-    chords = (ex.graus || [1]).map(g => T.chordFor(key, g, { seventh: !!ex.setima }));
-    currentSeq = A.playSequence(chords, { bpm, beatsPerChord: beats,
-      instrument: instrumento, bass: s.bass });
-  }
+  const chords = acordesDoExemplo(ex);
+  currentSeq = A.playSequence(chords, { bpm, beatsPerChord: beats,
+    instrument: instrumento,
+    bass: ex.notas ? false : s.bass,
+    voiceLead: ex.acordes ? false : undefined,
+    onChord: opts.onChord });
   return currentSeq.promise;
 }
 function quizDaAula(aula) {
@@ -851,7 +873,7 @@ function graficoEvolucao(s) {
       <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="rgba(255,255,255,.18)"/>
       <line x1="${pad}" y1="${pad}" x2="${W - pad}" y2="${pad}" stroke="rgba(255,255,255,.08)" stroke-dasharray="3 4"/>
       <polyline points="${linha}" fill="none" stroke="#ff7a1a" stroke-width="2.5" stroke-linejoin="round"/>
-      ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#2dd4bf"><title>${p[2]}: ${p[3]}% em ${p[4]} respostas</title></circle>`).join('')}
+      ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#c9ccd1"><title>${p[2]}: ${p[3]}% em ${p[4]} respostas</title></circle>`).join('')}
     </svg>
     <p class="tiny">% de acertos por dia (últimos ${dias.length} dias com treino, ${log.length} respostas no total).
     Dia com poucas respostas balança mais — olha a tendência, não um ponto só.</p>
@@ -875,16 +897,16 @@ function viewProgresso() {
     <p style="margin:8px 0 18px">Onde teu ouvido está, o que ele confunde e qual é o próximo passo.
     Sem número bonito sem sentido: só o que muda teu estudo.</p>
     <div class="grid cols2">
-      <div class="card"><div class="stat-label">Aulas concluídas</div>
+      <div class="card stat-card"><div class="stat-label">Aulas concluídas</div>
         <div class="stat-num">${p.done}<span class="small">/${p.total}</span></div>
         <div class="progress" style="margin-top:10px"><div style="width:${p.pct}%"></div></div></div>
-      <div class="card"><div class="stat-label">Acertos nos exercícios</div>
+      <div class="card stat-card teal"><div class="stat-label">Acertos nos exercícios</div>
         <div class="stat-num">${overall ? overall.pct + '%' : '—'}</div>
         <p class="small">${overall ? `${overall.correct} de ${overall.seen} respostas` : 'Sem respostas ainda.'}</p></div>
-      <div class="card"><div class="stat-label">Tempo de treino</div>
+      <div class="card stat-card ambar"><div class="stat-label">Tempo de treino</div>
         <div class="stat-num">${fmtMin(s.totalSeconds)}</div>
         <p class="small">Sequência: ${ST.streakDays()} dia${ST.streakDays() === 1 ? '' : 's'} · hoje ${fmtMin(ST.todaySeconds())}</p></div>
-      <div class="card"><div class="stat-label">Grau forte × fraco</div>
+      <div class="card stat-card teal"><div class="stat-label">Grau forte × fraco</div>
         <div class="stat-num">${strong ? T.degreeInfo(strong.n).roman : '—'} <span class="small">×</span> ${weak ? T.degreeInfo(weak.n).roman : '—'}</div>
         <p class="small">${weak ? `O ${T.degreeInfo(weak.n).roman} pede revisão guiada.` : 'Treina um pouco pra mapear.'}</p></div>
     </div>
@@ -922,7 +944,7 @@ function viewProgresso() {
       <span class="teal">♫</span></div>`).join('')
       : '<p>Nenhuma sessão ainda. Começa pela próxima aula acima.</p>'}</div>
     <div class="grid cols2" style="margin-top:18px">
-      <button class="menu-item" id="prog-perfil" style="--accent:#2dd4bf">
+      <button class="menu-item" id="prog-perfil" style="--accent:#c9ccd1">
         <div class="ico">◎</div><div><h3>${s.profile ? 'Teu perfil do ouvido' : 'Teste de nível'}</h3>
         <p>${s.profile ? `${esc(s.profile.level)} · ${s.profile.overall}% — ver análise ou refazer.` : '18 perguntas pra mapear teu ouvido.'}</p></div>
         <span class="arrow">›</span></button>
@@ -1342,7 +1364,7 @@ function viewTrain() {
       <div style="flex:1"><h3>Preparação pra ensaio e culto</h3>
       <p>Escolhe a tonalidade do culto: progressões assembleianas, subida de meio tom e tirar música de ouvido passo a passo.</p></div>
       <span class="arrow">›</span></button>
-    <button class="menu-item" id="train-progressoes" style="margin-bottom:14px;--accent:#2dd4bf">
+    <button class="menu-item" id="train-progressoes" style="margin-bottom:14px;--accent:#c9ccd1">
       <div class="ico">≣</div>
       <div style="flex:1"><h3>Biblioteca de progressões</h3>
       <p>${EN.PROGRESSOES_BIBLIOTECA.length} progressões nomeadas por estilo: ouve, tenta nomear os graus, revela e treina.</p></div>
@@ -1353,8 +1375,8 @@ function viewTrain() {
       <p>${MU.MUSICAS.length} músicas reais por estilo e dificuldade. Ouve a progressão e responde grau por grau.</p></div>
       <span class="arrow">›</span></button>
     <div class="grid">
-      ${EXERCISES.map(e => `<button class="menu-item" data-ex="${e.type}">
-        <div class="ico ${['function','bass','custom'].includes(e.type)?'teal':''}">${e.ico}</div>
+      ${EXERCISES.map((e, i) => `<button class="menu-item" data-ex="${e.type}" style="--accent:${['#ff7a00','#c9ccd1','#ffb020'][i % 3]}">
+        <div class="ico">${e.ico}</div>
         <div><h3>${e.title}</h3><p>${e.desc}</p></div><span class="arrow">›</span></button>`).join('')}
     </div>
   </div>`;
@@ -4983,7 +5005,7 @@ function viewEscola() {
       <div class="grid">
       ${nv.etapas.map((et, i) => {
         const id = `${nv.nivel}-${i}`;
-        return `<div class="menu-item" style="--accent:#2dd4bf">
+        return `<div class="menu-item" style="--accent:#c9ccd1">
           <button class="chip ${feitas.has(id) ? 'on' : ''}" data-feita="${id}"
             aria-pressed="${feitas.has(id)}" aria-label="Marcar etapa feita">${feitas.has(id) ? 'feita' : 'marcar'}</button>
           <div style="flex:1"><h3>${esc(et.label)}</h3>
@@ -5016,32 +5038,56 @@ function viewEscola() {
 function jornalEstado() {
   return lsGet('harmonic-jornal', { favoritos: [], lidos: [] });
 }
+function capaCardArtigo(a, estado) {
+  const temaLabel = (JR.TEMAS_JORNAL.find(t => t.id === a.tema) || {}).label || a.tema;
+  const lido = estado.lidos.includes(a.id), fav = estado.favoritos.includes(a.id);
+  return `<button class="capa-card" data-artigo="${a.id}" style="--tema:${CP.COR_TEMA_JORNAL[a.tema] || '#ff7a00'}"
+      aria-label="Ler artigo: ${esc(a.titulo)}${lido ? ' (já lido)' : ''}${fav ? ' (favorito)' : ''}">
+    <span class="capa">${CP.capaArtigoSVG(a)}</span>
+    <span class="corpo">
+      <span class="rodape"><span class="selo selo-tema">${esc(temaLabel)}</span>
+      ${fav ? '<span class="selo ambar">Favorito</span>' : ''}${lido ? '<span class="selo contorno">Lido</span>' : ''}</span>
+      <h3>${esc(a.titulo)}</h3>
+      <p class="resumo">${esc(a.resumo)}</p>
+      <span class="rodape"><span class="tiny">${a.demoAB ? 'Com comparação A/B sonora' : a.demo ? 'Com demonstração sonora' : 'Leitura rápida'}</span></span>
+    </span></button>`;
+}
 function viewJornal() {
   const termo = route.params.termo || '', tema = route.params.tema || 'todos';
   const estado = jornalEstado();
   const doDia = JR.artigoDoDia(new Date().toISOString().slice(0, 10));
   const lista = JR.buscarArtigos(termo, tema);
-  const temaLabel = id => (JR.TEMAS_JORNAL.find(t => t.id === id) || {}).label || id;
+  const visiveis = tema === 'favoritos' ? lista.filter(a => estado.favoritos.includes(a.id)) : lista;
+  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const mostrarManchete = !termo && tema === 'todos';
   app.innerHTML = `<div class="view">${header('jornal')}
-    <h1>Jornal</h1>
-    <p style="margin:8px 0 16px">Curiosidade de música com demonstração sonora:
-    o que é harmonia negativa, por que o V puxa pra casa, por que subir meio tom emociona.</p>
-    <button class="menu-item" data-artigo="${doDia.id}" style="--accent:#ff7a1a;margin-bottom:18px">
-      <div class="ico">${ICONES.jornal}</div>
-      <div style="flex:1"><h3>Artigo do dia: ${esc(doDia.titulo)}</h3>
-      <p>${esc(doDia.resumo)}</p></div><span class="arrow">›</span></button>
+    <section class="jornal-topo">
+      <p class="kicker">Revista de curiosidades da música</p>
+      <h1 class="masthead" style="margin-top:8px">JORN<span>A</span>L</h1>
+      <div class="faixa-eq" aria-hidden="true" style="margin-top:14px">${CP.faixaEqSVG()}</div>
+      <p>Harmonia negativa, o V que puxa pra casa, o meio tom que emociona —
+      cada matéria com capa própria e demonstração sonora pra ouvir na hora.</p>
+      <div class="linha-data"><span>${esc(hoje)}</span><span>${JR.ARTIGOS.length} matérias</span>
+      <span>${estado.lidos.length} lida${estado.lidos.length === 1 ? '' : 's'} por ti</span></div>
+    </section>
+    ${mostrarManchete ? `<button class="manchete" data-artigo="${doDia.id}"
+        aria-label="Artigo do dia: ${esc(doDia.titulo)}">
+      <span class="capa">${CP.capaArtigoSVG(doDia)}</span>
+      <span class="corpo">
+        <span class="selo">Manchete do dia</span>
+        <h2>${esc(doDia.titulo)}</h2>
+        <p class="resumo">${esc(doDia.resumo)}</p>
+        <span class="ler">Ler e ouvir a matéria ›</span>
+      </span></button>` : ''}
+    <h2 class="sec-teal" style="margin-top:34px">${tema === 'favoritos' ? 'Teus favoritos' : termo ? 'Resultado da busca' : 'Todas as matérias'}</h2>
     <input type="search" id="jornal-busca" value="${esc(termo)}" placeholder="Buscar no jornal…"
-      aria-label="Buscar artigos" style="width:100%;margin-bottom:12px">
-    <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:16px" role="group" aria-label="Filtrar por tema">
+      aria-label="Buscar artigos" style="width:100%;margin:4px 0 12px">
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:18px" role="group" aria-label="Filtrar por tema">
       ${JR.TEMAS_JORNAL.map(t => `<button class="chip ${tema === t.id ? 'on' : ''}" data-tema="${t.id}" aria-pressed="${tema === t.id}">${esc(t.label)}</button>`).join('')}
       <button class="chip ${tema === 'favoritos' ? 'on' : ''}" data-tema="favoritos" aria-pressed="${tema === 'favoritos'}">Favoritos</button>
     </div>
-    <div class="grid">
-      ${(tema === 'favoritos' ? lista.filter(a => estado.favoritos.includes(a.id)) : lista).map(a => `
-        <button class="menu-item" data-artigo="${a.id}" style="--accent:#2dd4bf">
-          <div style="flex:1"><h3>${esc(a.titulo)}</h3><p>${esc(a.resumo)}</p>
-          <p class="tiny" style="margin-top:5px">${esc(temaLabel(a.tema))}${estado.lidos.includes(a.id) ? ' · lido' : ''}${estado.favoritos.includes(a.id) ? ' · favorito' : ''}</p></div>
-          <span class="arrow">›</span></button>`).join('')
+    <div class="revista-grade">
+      ${visiveis.map(a => capaCardArtigo(a, estado)).join('')
         || '<div class="empty-state"><h3>Nada por aqui</h3><p>Troca a busca ou o tema.</p></div>'}
     </div>
   </div>`;
@@ -5062,16 +5108,61 @@ function viewArtigo() {
   if (!estado.lidos.includes(artigo.id)) { estado.lidos.push(artigo.id); lsSet('harmonic-jornal', estado); }
   const fav = estado.favoritos.includes(artigo.id);
   const demoBtn = (rotulo, ex, id) => ex ? `<button class="btn teal small-btn" id="${id}">Ouvir: ${esc(rotulo)}</button>` : '';
+  const relacionadas = JR.ARTIGOS.filter(a => a.tema === artigo.tema && a.id !== artigo.id).slice(0, 2);
+  const cenas = JR.roteiroArtigo(artigo);
+  let cena = 0, tocando = false, mudo = false, terminou = false, geracao = 0;
+  const icoPlay = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
+  const icoPause = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.5" height="15" rx="1"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1"/></svg>';
   app.innerHTML = `<div class="view">${header('jornal')}
     <button class="btn ghost small-btn" id="artigo-voltar">‹ Jornal</button>
-    <article class="jornal-artigo" style="margin-top:18px">
-      <p class="jornal-meta">${esc((JR.TEMAS_JORNAL.find(t => t.id === artigo.tema) || {}).label || artigo.tema)}</p>
+    <div class="artigo-capa" style="margin-top:18px"><div class="capa">${CP.capaArtigoSVG(artigo)}</div></div>
+    <article class="jornal-artigo">
+      <p class="jornal-meta"><span class="selo selo-tema" style="--tema:${CP.COR_TEMA_JORNAL[artigo.tema] || '#ff7a00'}">${esc((JR.TEMAS_JORNAL.find(t => t.id === artigo.tema) || {}).label || artigo.tema)}</span>
+      <span class="selo">Vídeo do Tom</span>${artigo.demoAB ? ' <span class="selo teal">Comparação A/B</span>' : ''}</p>
       <h1>${esc(artigo.titulo)}</h1>
       <p class="jornal-lead">${esc(artigo.resumo)}</p>
+    </article>
+    <h2 style="margin-top:28px">Assiste com o Tom</h2>
+    <p class="small">Ele apresenta a matéria, explica e toca a demonstração no teclado, com as teclas acendendo junto. O texto completo vem logo abaixo.</p>
+    <div class="va-palco" id="av-palco">
+      <span class="selo va-selo-cena" id="av-selo-cena">Cena 1</span>
+      <div class="va-cena">
+        <div class="va-tom" id="av-mascote" aria-hidden="true"></div>
+        <div class="va-quadro">
+          <p class="kicker" id="av-kicker">Jornal · vídeo</p>
+          <p class="va-destaque" id="av-destaque" style="margin-top:8px"></p>
+          <div class="va-graus" id="av-graus" aria-label="Graus da demonstração"></div>
+          <div class="va-pauta" id="av-pauta" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="va-teclado" id="av-teclado" aria-hidden="true"></div>
+      <p class="va-legenda-bar" id="av-legenda" aria-live="polite"></p>
+      <button class="va-play-grande" id="av-play-grande" aria-label="Assistir ao vídeo do artigo">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+      </button>
+    </div>
+    <div class="va-controles">
+      <div class="va-progresso-trilha" role="group" aria-label="Progresso do vídeo">
+        ${cenas.map((c, i) => `<button class="va-segmento" data-av-segmento="${i}"
+          aria-label="Ir pra cena ${i + 1}: ${esc(c.destaque)}"><span class="preenchido"></span></button>`).join('')}
+      </div>
+      <div class="va-botoes">
+        <button class="va-btn" id="av-anterior" aria-label="Cena anterior"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.5v13L9.5 12z"/></svg></button>
+        <button class="va-btn principal" id="av-play" aria-label="Assistir">${icoPlay}</button>
+        <button class="va-btn" id="av-proxima" aria-label="Próxima cena"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 5.5v13L14.5 12z"/></svg></button>
+        <span class="va-tempo" id="av-tempo"></span>
+        <span class="spacer"></span>
+        <button class="va-btn" id="av-mudo" aria-label="Narração ligada — tocar pra desligar" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a3.6 3.6 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/></svg></button>
+        <button class="va-btn" id="av-tela-cheia" aria-label="Tela cheia"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+      <p class="tiny" id="av-tela-aviso" style="margin-top:9px" hidden></p>
+    </div>
+    <article class="jornal-artigo" style="margin-top:30px">
+      <h2 style="display:block;text-transform:none;letter-spacing:-.01em;font-size:1.35rem">A matéria completa</h2>
       ${artigo.corpo.map(par => `<p>${esc(par)}</p>`).join('')}
     </article>
-    ${artigo.demo || artigo.demoAB ? `<div class="card" style="margin-top:20px">
-      <h3>Ouve a demonstração</h3>
+    ${artigo.demo || artigo.demoAB ? `<div class="card stat-card" style="margin-top:20px">
+      <h3>Ouve a demonstração de novo</h3>
       ${artigo.demo ? `<p class="small" style="margin:6px 0 12px">${esc(artigo.demo.descricao || artigo.demo.titulo || '')}</p>
         ${demoBtn(artigo.demo.titulo || 'demonstração', artigo.demo, 'artigo-demo')}` : ''}
       ${artigo.demoAB ? `<p class="small" style="margin:6px 0 12px">Compara os dois lados:</p>
@@ -5084,9 +5175,133 @@ function viewArtigo() {
       <button class="btn ghost" id="artigo-fav" aria-pressed="${fav}">${fav ? 'Favoritado' : 'Favoritar'}</button>
       ${artigo.treinar ? `<button class="btn primary" id="artigo-treinar">Treinar isso: ${esc(artigo.treinar.label)}</button>` : ''}
     </div>
+    ${relacionadas.length ? `<h2 class="sec-teal">Continua lendo</h2>
+    <div class="revista-grade">${relacionadas.map(a => capaCardArtigo(a, estado)).join('')}</div>` : ''}
   </div>`;
   bindHeader();
-  document.getElementById('artigo-voltar').onclick = () => go('jornal');
+  const $ = id => document.getElementById(id);
+  function atualizarControles() {
+    if (!$('av-play')) return; // tela já trocou (observer chamou parar)
+    $('av-play').innerHTML = tocando ? icoPause : icoPlay;
+    $('av-play').setAttribute('aria-label', tocando ? 'Pausar' : terminou ? 'Assistir de novo' : cena > 0 ? 'Continuar' : 'Assistir');
+    $('av-play-grande').hidden = tocando;
+    $('av-anterior').disabled = cena === 0;
+    $('av-tempo').textContent = `Cena ${cena + 1} / ${cenas.length}`;
+    app.querySelectorAll('[data-av-segmento]').forEach((b, i) => {
+      b.querySelector('.preenchido').style.width = i < cena || terminou ? '100%' : i === cena ? '55%' : '0';
+    });
+  }
+  function montarQuadro(c) {
+    const acordes = c.som ? acordesDoExemplo(c.som) : [];
+    const faixa = CV.faixaTeclado(acordes.flatMap(a => a.notes));
+    $('av-teclado').innerHTML = CV.tecladoSVG({ inicio: faixa.inicio, ativas: [] });
+    $('av-teclado').dataset.inicio = faixa.inicio;
+    $('av-pauta').innerHTML = CV.pautaCenaSVG([]);
+    $('av-graus').innerHTML = CV.rotulosDoExemplo(c.som).map((r, i) =>
+      `<span class="va-grau" data-av-grau="${i}">${esc(r)}</span>`).join('');
+    $('av-destaque').textContent = c.destaque;
+    $('av-kicker').textContent = c.som ? 'Demonstração sincronizada' : 'O Tom apresenta';
+  }
+  function acender(i, acorde) {
+    const inicio = Number($('av-teclado').dataset.inicio || 48);
+    const notas = (acorde && acorde.notes) || [];
+    $('av-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: notas,
+      baixo: acorde && notas.includes(acorde.bass) ? acorde.bass : null });
+    $('av-pauta').innerHTML = CV.pautaCenaSVG(notas);
+    app.querySelectorAll('[data-av-grau]').forEach(el => {
+      const idx = Number(el.dataset.avGrau);
+      el.classList.toggle('tocando', idx === i);
+      el.classList.toggle('tocado', idx < i);
+    });
+  }
+  function parar() {
+    tocando = false; geracao++;
+    stopAudio();
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if ($('av-teclado')) {
+      const inicio = Number($('av-teclado').dataset.inicio || 48);
+      $('av-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: [] });
+    }
+    atualizarControles();
+  }
+  function mostrarCena() {
+    const c = cenas[cena];
+    $('av-mascote').innerHTML = VA.mascoteSVG(c.mascote || 'neutro');
+    $('av-legenda').textContent = c.legenda;
+    $('av-selo-cena').textContent = `Vídeo · cena ${cena + 1} de ${cenas.length}`;
+    montarQuadro(c);
+    atualizarControles();
+  }
+  function falar(texto, minha) {
+    if (mudo || !window.speechSynthesis) return sleep(Math.min(2600, Math.max(900, texto.length * 32)));
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = 'pt-BR'; u.rate = 0.98; u.pitch = 1.05;
+    const voz = vozDoTom(); if (voz) u.voice = voz;
+    const promessa = new Promise(r => { u.onend = r; u.onerror = r;
+      setTimeout(r, Math.max(3500, texto.length * 92)); });
+    speechSynthesis.speak(u);
+    return promessa;
+  }
+  async function tocarCena() {
+    const minha = ++geracao;
+    const c = cenas[cena];
+    mostrarCena();
+    $('av-mascote').innerHTML = VA.mascoteSVG(c.som ? 'apontando' : 'falando');
+    await falar(c.fala, minha);
+    if (!tocando || minha !== geracao) return;
+    if (c.som) {
+      $('av-mascote').innerHTML = VA.mascoteSVG('ritmo');
+      await playExemploAula(c.som, { onChord: (i, acorde) => {
+        if (minha === geracao && tocando) acender(i, acorde);
+      } });
+      if (!tocando || minha !== geracao) return;
+      const inicio = Number($('av-teclado').dataset.inicio || 48);
+      $('av-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: [] });
+    }
+    if (cena < cenas.length - 1) { cena++; tocarCena(); }
+    else { terminou = true; parar(); mostrarCena(); }
+  }
+  const alternarPlay = () => {
+    if (tocando) { parar(); mostrarCena(); return; }
+    if (terminou) { terminou = false; cena = 0; }
+    A.ensureCtx(); tocando = true;
+    atualizarControles();
+    tocarCena();
+  };
+  $('av-play').onclick = alternarPlay;
+  $('av-play-grande').onclick = alternarPlay;
+  $('av-anterior').onclick = () => { parar(); terminou = false; cena = Math.max(0, cena - 1); mostrarCena(); };
+  $('av-proxima').onclick = () => { parar(); terminou = false; cena = Math.min(cena + 1, cenas.length - 1); mostrarCena(); };
+  app.querySelectorAll('[data-av-segmento]').forEach(b => b.onclick = () => {
+    parar(); terminou = false; cena = Number(b.dataset.avSegmento); mostrarCena();
+  });
+  $('av-mudo').onclick = () => {
+    mudo = !mudo;
+    $('av-mudo').setAttribute('aria-pressed', String(mudo));
+    $('av-mudo').setAttribute('aria-label', mudo ? 'Narração desligada — tocar pra ligar' : 'Narração ligada — tocar pra desligar');
+    if (mudo && window.speechSynthesis) speechSynthesis.cancel();
+  };
+  $('av-tela-cheia').onclick = async () => {
+    const aviso = $('av-tela-aviso');
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if ($('av-palco').requestFullscreen) await $('av-palco').requestFullscreen();
+      else throw new Error('sem fullscreen');
+      aviso.hidden = true;
+    } catch (_) {
+      aviso.hidden = false;
+      aviso.textContent = 'Este aparelho/navegador não deixou abrir tela cheia aqui. O vídeo continua normal nesta tela.';
+    }
+  };
+  mostrarCena();
+  const obs = new MutationObserver(() => {
+    if (route.name !== 'artigo') { parar(); obs.disconnect(); }
+  });
+  obs.observe(app, { childList: true });
+  document.getElementById('artigo-voltar').onclick = () => { parar(); go('jornal'); };
+  app.querySelectorAll('[data-artigo]').forEach(b => b.onclick = () => { parar();
+    go('artigo', { id: b.dataset.artigo }); });
   document.getElementById('artigo-fav').onclick = () => {
     const e2 = jornalEstado();
     e2.favoritos = e2.favoritos.includes(artigo.id)
@@ -5094,7 +5309,7 @@ function viewArtigo() {
     lsSet('harmonic-jornal', e2); render();
   };
   const treinar = document.getElementById('artigo-treinar');
-  if (treinar) treinar.onclick = () => goExercise(artigo.treinar.type);
+  if (treinar) treinar.onclick = () => { parar(); goExercise(artigo.treinar.type); };
   const ligaDemo = (id, ex) => { const b = document.getElementById(id);
     if (b && ex) b.onclick = () => playExemploAula(ex); };
   ligaDemo('artigo-demo', artigo.demo);
@@ -5122,25 +5337,35 @@ function vozDoTom() {
 function viewVideoaulas() {
   const vistas = new Set(lsGet('harmonic-videoaulas', []));
   const progresso = lsGet('harmonic-videoaula-progresso', {});
-  const item = a => {
+  const item = (a, i) => {
     const total = cenasDaAula(a).length;
     const salvo = progresso[a.id];
-    return `<button class="menu-item" data-videoaula="${a.id}" style="--accent:#ff7a1a">
-      <div class="ico">${ICONES.video}</div>
-      <div style="flex:1"><h3>${esc(a.titulo)}</h3><p>${esc(a.desc)}</p>
-      <p class="tiny" style="margin-top:5px">${a.capitulos ? a.capitulos.length + ' capítulos · ' : ''}${total} cenas · ±${a.duracaoMin} min${vistas.has(a.id) ? ' · assistida' : salvo ? ` · continuar da cena ${salvo + 1}` : ''}</p></div>
-      <span class="arrow">›</span></button>`;
+    const estados = ['falando', 'apontando', 'ritmo', 'acerto'];
+    return `<button class="va-video-card" data-videoaula="${a.id}"
+        aria-label="Assistir videoaula: ${esc(a.titulo)}">
+      <span class="thumb" aria-hidden="true">${VA.mascoteSVG(estados[i % estados.length])}
+        <span class="play-selo"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg></span>
+        <span class="dur">±${a.duracaoMin} min</span></span>
+      <span class="corpo">
+        <span class="selo ${vistas.has(a.id) ? 'teal' : salvo ? 'ambar' : 'contorno'}">${vistas.has(a.id) ? 'Assistida' : salvo ? 'Continuar da cena ' + (salvo + 1) : a.capitulos ? a.capitulos.length + ' capítulos' : 'Aula curta'}</span>
+        <h3>${esc(a.titulo)}</h3><p>${esc(a.desc)}</p>
+        <p class="tiny" style="margin-top:8px">${total} cenas · Tom no teclado, graus e pauta na tela</p>
+      </span></button>`;
   };
   app.innerHTML = `<div class="view">${header('videoaulas')}
-    <h1>Videoaulas com o Tom</h1>
-    <div style="max-width:150px;margin:6px auto 4px">${VA.mascoteSVG('neutro')}</div>
-    <p style="margin:8px 0 18px" class="center">O Tom é o maestro da casa: fraque, batuta e um
-    equalizador no rosto que pulsa com a música. Ele explica, toca o exemplo na hora que
-    menciona, faz pausa pra tu responder e pergunta no fim. Narração em português quando o
-    aparelho tiver voz; legenda sempre na tela.</p>
+    <div class="tom-faixa" style="margin-top:0">
+      <div class="tom-arte" aria-hidden="true">${VA.mascoteSVG('falando')}</div>
+      <div>
+        <p class="kicker teal">Videoaulas com o Tom</p>
+        <h1 style="font-size:clamp(1.7rem,5vw,2.4rem)">Aula em vídeo, com teclado na tela</h1>
+        <p style="margin-top:8px">O Tom apresenta, toca no teclado com as teclas acendendo,
+        mostra os graus e a pauta sincronizados com a fala, faz pausa pra tu responder
+        e pergunta no fim. Narração em português quando o aparelho tiver voz; legenda sempre.</p>
+      </div>
+    </div>
     <h2>Aulas longas</h2>
     <div class="grid">${[...VALA.VIDEOAULAS_LONGAS_A, ...VALB.VIDEOAULAS_LONGAS_B].map(item).join('')}</div>
-    <h2>Aulas curtas</h2>
+    <h2 class="sec-teal">Aulas curtas</h2>
     <div class="grid">${VA.VIDEOAULAS.map(item).join('')}</div>
   </div>`;
   bindHeader();
@@ -5152,28 +5377,68 @@ function viewVideoaula() {
   const cenas = cenasDaAula(aula);
   const progresso = lsGet('harmonic-videoaula-progresso', {});
   let cena = Math.min(progresso[aula.id] || 0, cenas.length - 1);
-  let tocando = false, mudo = false, timer = null, respondeu = false;
+  let tocando = false, mudo = false, respondeu = false, geracao = 0;
+  const icoPlay = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
+  const icoPause = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4.5" height="15" rx="1"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1"/></svg>';
+  const icoPrev = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.6" height="14" rx="1"/><path d="M19 5.5v13L9.5 12z"/></svg>';
+  const icoNext = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="16.4" y="5" width="2.6" height="14" rx="1"/><path d="M5 5.5v13L14.5 12z"/></svg>';
+  const icoSom = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a3.6 3.6 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/></svg>';
+  const icoTela = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  // Segmentos da barra: um por capítulo (ou um só, nas aulas curtas).
+  const segmentos = aula.capitulos
+    ? aula.capitulos.map((cap, i) => ({
+        titulo: cap.titulo,
+        inicio: cenas.findIndex(c => c.capituloIdx === i),
+        fim: cenas.reduce((acc, c, j) => c.capituloIdx === i ? j : acc, 0),
+      }))
+    : [{ titulo: aula.titulo, inicio: 0, fim: cenas.length - 1 }];
   app.innerHTML = `<div class="view">${header('videoaula')}
     <button class="btn ghost small-btn" id="va-voltar">‹ Videoaulas</button>
     <h1 style="margin-top:16px">${esc(aula.titulo)}</h1>
-    <p class="small" id="va-progresso" style="margin:6px 0 10px"></p>
-    <div class="progress" style="margin-bottom:14px"><div id="va-barra" style="width:0%"></div></div>
-    ${aula.capitulos ? `<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:14px" role="group" aria-label="Capítulos">
-      ${aula.capitulos.map((cap, i) => `<button class="chip" data-capitulo="${i}">${i + 1}. ${esc(cap.titulo)}</button>`).join('')}
-    </div>` : ''}
-    <div class="card center" style="padding:24px 20px">
-      <div id="va-mascote" style="max-width:230px;margin:0 auto"></div>
-      <p id="va-legenda" style="font-size:1.08rem;line-height:1.6;margin:16px 0;min-height:3.2em" aria-live="polite"></p>
-      <p class="tiny" id="va-destaque"></p>
-      <div id="va-pausa"></div>
-      <div class="row" style="justify-content:center;flex-wrap:wrap;gap:10px;margin-top:16px">
-        <button class="btn ghost small-btn" id="va-anterior">‹ Cena anterior</button>
-        <button class="btn primary small-btn" id="va-play">Assistir</button>
-        <button class="btn ghost small-btn" id="va-proxima">Próxima cena ›</button>
-        <button class="btn ghost small-btn" id="va-mudo" aria-pressed="false">Narração: ligada</button>
+    <p class="small" id="va-progresso" style="margin:6px 0 0"></p>
+    <div class="va-palco" id="va-palco">
+      <span class="selo va-selo-cena" id="va-selo-cena">Cena 1</span>
+      <div class="va-cena">
+        <div class="va-tom" id="va-mascote" aria-hidden="true"></div>
+        <div class="va-quadro">
+          <p class="kicker teal" id="va-quadro-kicker">O Tom explica</p>
+          <p class="va-destaque" id="va-destaque" style="margin-top:8px"></p>
+          <div class="va-graus" id="va-graus" aria-label="Graus da progressão desta cena"></div>
+          <div class="va-pauta" id="va-pauta" aria-hidden="true"></div>
+        </div>
       </div>
+      <div class="va-teclado" id="va-teclado" aria-hidden="true"></div>
+      <p class="va-legenda-bar" id="va-legenda" aria-live="polite"></p>
+      <button class="va-play-grande" id="va-play-grande" aria-label="Assistir à aula">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+      </button>
     </div>
-    <div id="va-verificacao"></div>
+    <div class="va-controles">
+      <div class="va-progresso-trilha" role="group" aria-label="Progresso e capítulos da aula">
+        ${segmentos.map((seg, i) => `<button class="va-segmento" data-segmento="${i}"
+          aria-label="Ir pro capítulo ${i + 1}: ${esc(seg.titulo)}"><span class="preenchido"></span></button>`).join('')}
+      </div>
+      <div class="va-botoes">
+        <button class="va-btn" id="va-anterior" aria-label="Cena anterior">${icoPrev}</button>
+        <button class="va-btn principal" id="va-play" aria-label="Assistir">${icoPlay}</button>
+        <button class="va-btn" id="va-proxima" aria-label="Próxima cena">${icoNext}</button>
+        <span class="va-tempo" id="va-tempo"></span>
+        <span class="spacer"></span>
+        <button class="va-btn" id="va-mudo" aria-label="Narração ligada — tocar pra desligar" aria-pressed="false">${icoSom}</button>
+        <button class="va-btn" id="va-tela-cheia" aria-label="Tela cheia">${icoTela}</button>
+      </div>
+      <p class="tiny" id="va-tela-aviso" style="margin-top:9px" hidden></p>
+    </div>
+    <div id="va-pausa" style="margin-top:14px"></div>
+    ${aula.capitulos ? `<h2 class="sec-teal">Capítulos</h2>
+    <div class="va-capitulos">
+      ${segmentos.map((seg, i) => `<button class="va-capitulo" data-capitulo="${i}">
+        <span class="num">${i + 1}</span>
+        <span style="flex:1"><strong>${esc(seg.titulo)}</strong>
+        <small class="tiny" style="display:block">cenas ${seg.inicio + 1}–${seg.fim + 1} de ${cenas.length}</small></span>
+        <span aria-hidden="true">›</span></button>`).join('')}
+    </div>` : ''}
+    <div id="va-verificacao" style="margin-top:18px"></div>
   </div>`;
   bindHeader();
   const $ = id => document.getElementById(id);
@@ -5182,30 +5447,84 @@ function viewVideoaula() {
     const p = lsGet('harmonic-videoaula-progresso', {});
     p[aula.id] = cena; lsSet('harmonic-videoaula-progresso', p);
   }
+  function atualizarControles() {
+    if (!$('va-play')) return;
+    $('va-play').innerHTML = tocando ? icoPause : icoPlay;
+    $('va-play').setAttribute('aria-label', tocando ? 'Pausar' : cena > 0 ? 'Continuar' : 'Assistir');
+    $('va-play-grande').hidden = tocando;
+    $('va-play-grande').setAttribute('aria-label', cena > 0 ? 'Continuar a aula' : 'Assistir à aula');
+    $('va-anterior').disabled = cena === 0;
+    $('va-tempo').textContent = `Cena ${cena + 1} / ${cenas.length}`;
+    app.querySelectorAll('[data-segmento]').forEach((b, i) => {
+      const seg = segmentos[i];
+      const pct = cena > seg.fim ? 100
+        : cena < seg.inicio ? 0
+        : Math.round(100 * (cena - seg.inicio + 1) / (seg.fim - seg.inicio + 1));
+      b.querySelector('.preenchido').style.width = pct + '%';
+    });
+    app.querySelectorAll('[data-capitulo]').forEach(b =>
+      b.classList.toggle('atual', Number(b.dataset.capitulo) === cenas[cena].capituloIdx));
+  }
+  // Quadro da cena: teclado na faixa do exemplo, graus e pauta prontos.
+  function montarQuadro(c) {
+    const acordes = c.som ? acordesDoExemplo(c.som) : [];
+    const notas = acordes.flatMap(a => a.notes);
+    const faixa = CV.faixaTeclado(notas);
+    $('va-teclado').innerHTML = CV.tecladoSVG({ inicio: faixa.inicio, ativas: [] });
+    $('va-teclado').dataset.inicio = faixa.inicio;
+    $('va-pauta').innerHTML = CV.pautaCenaSVG([]);
+    const rotulos = CV.rotulosDoExemplo(c.som);
+    $('va-graus').innerHTML = rotulos.map((r, i) =>
+      `<span class="va-grau" data-grau-idx="${i}">${esc(r)}</span>`).join('');
+    $('va-destaque').textContent = c.destaque || c.legenda || '';
+    $('va-quadro-kicker').textContent = c.som
+      ? (c.som.graus ? 'Progressão no teclado' : c.som.notas ? 'Melodia no teclado' : 'Acordes no teclado')
+      : 'O Tom explica';
+    return acordes;
+  }
+  // Acende tecla(s), pauta e grau do acorde que está soando agora.
+  function acenderAcorde(i, acorde) {
+    const inicio = Number($('va-teclado').dataset.inicio || 48);
+    const notas = (acorde && acorde.notes) || [];
+    const baixo = acorde && notas.includes(acorde.bass) ? acorde.bass : null;
+    $('va-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: notas, baixo });
+    $('va-pauta').innerHTML = CV.pautaCenaSVG(notas);
+    app.querySelectorAll('[data-grau-idx]').forEach(el => {
+      const idx = Number(el.dataset.grauIdx);
+      el.classList.toggle('tocando', idx === i);
+      el.classList.toggle('tocado', idx < i);
+    });
+  }
+  function apagarQuadro() {
+    const inicio = Number($('va-teclado').dataset.inicio || 48);
+    $('va-teclado').innerHTML = CV.tecladoSVG({ inicio, ativas: [] });
+    app.querySelectorAll('[data-grau-idx]').forEach(el =>
+      el.classList.remove('tocando', 'tocado'));
+  }
   function parar() {
-    tocando = false; clearTimeout(timer);
+    tocando = false; geracao++;
+    stopAudio();
     if (window.speechSynthesis) speechSynthesis.cancel();
-    const b = $('va-play'); if (b) b.textContent = cena > 0 ? 'Continuar' : 'Assistir';
+    atualizarControles();
   }
   function mostrarCena() {
     const c = cenas[cena];
     $('va-mascote').innerHTML = VA.mascoteSVG(c.mascote || 'neutro');
     $('va-legenda').textContent = c.legenda || c.fala;
-    $('va-destaque').textContent = c.destaque || '';
+    $('va-selo-cena').textContent = c.capitulo
+      ? `Capítulo ${c.capituloIdx + 1} · cena ${cena + 1}` : `Cena ${cena + 1}`;
     $('va-progresso').textContent =
-      `${c.capitulo ? 'Capítulo ' + (c.capituloIdx + 1) + ': ' + c.capitulo + ' · ' : ''}Cena ${cena + 1} de ${cenas.length}`;
-    $('va-barra').style.width = `${Math.round(100 * (cena + 1) / cenas.length)}%`;
-    $('va-anterior').disabled = cena === 0;
-    $('va-proxima').textContent = cena === cenas.length - 1 ? 'Ir pra verificação ›' : 'Próxima cena ›';
+      `${c.capitulo ? 'Capítulo ' + (c.capituloIdx + 1) + ': ' + c.capitulo + ' · ' : ''}Cena ${cena + 1} de ${cenas.length} · ±${aula.duracaoMin} min`;
+    montarQuadro(c);
     $('va-pausa').innerHTML = c.pausa
       ? `<div class="feedback"><strong>Pausa do Tom:</strong>
          <p style="margin-top:6px">${esc(c.pausa)}</p>
          <p class="tiny" style="margin-top:6px">Responde em voz alta ou canta. Quando tiver, aperta Continuar.</p></div>` : '';
-    app.querySelectorAll('[data-capitulo]').forEach(b =>
-      b.classList.toggle('on', Number(b.dataset.capitulo) === c.capituloIdx));
+    atualizarControles();
     salvarProgresso();
   }
   async function tocarCena() {
+    const minha = ++geracao;
     const c = cenas[cena];
     mostrarCena();
     $('va-mascote').innerHTML = VA.mascoteSVG(c.pausa ? 'apontando' : 'falando');
@@ -5219,12 +5538,16 @@ function viewVideoaula() {
         setTimeout(r, Math.max(4000, c.fala.length * 95)); });
       speechSynthesis.speak(u);
     }
-    if (c.som) await playExemploAula(c.som);
+    if (c.som) {
+      await playExemploAula(c.som, { onChord: (i, acorde) => {
+        if (minha === geracao && tocando) acenderAcorde(i, acorde);
+      } });
+      if (minha === geracao) apagarQuadro();
+    }
     if (falaPromise) await falaPromise;
     else if (!c.som) await sleep(Math.max(3200, c.fala.length * 68));
-    if (!tocando) return;
-    if (c.pausa) { parar(); $('va-play').textContent = 'Continuar';
-      cena = Math.min(cena + 1, cenas.length - 1); salvarProgresso(); return; }
+    if (!tocando || minha !== geracao) return;
+    if (c.pausa) { parar(); cena = Math.min(cena + 1, cenas.length - 1); salvarProgresso(); mostrarCena(); return; }
     if (cena < cenas.length - 1) { cena++; tocarCena(); }
     else { parar(); verificacao(); }
   }
@@ -5236,9 +5559,14 @@ function viewVideoaula() {
     const v = aula.verificacao;
     $('va-mascote').innerHTML = VA.mascoteSVG('apontando');
     $('va-legenda').textContent = v.pergunta;
+    $('va-destaque').textContent = 'Verificação final';
+    $('va-quadro-kicker').textContent = 'O Tom pergunta';
+    $('va-graus').innerHTML = '';
+    $('va-pauta').innerHTML = CV.pautaCenaSVG([]);
+    apagarQuadro();
     $('va-progresso').textContent = 'Verificação final';
-    $('va-barra').style.width = '100%';
     $('va-pausa').innerHTML = '';
+    atualizarControles();
     $('va-verificacao').innerHTML = `<div class="answers">
       ${v.opcoes.map(o => `<button class="answer" data-opcao="${esc(o.v)}">
         <span class="big" style="font-size:1rem">${esc(o.label)}</span></button>`).join('')}
@@ -5266,33 +5594,44 @@ function viewVideoaula() {
       };
     });
   }
-  $('va-play').onclick = () => {
+  const alternarPlay = () => {
     if (tocando) { parar(); mostrarCena(); return; }
     A.ensureCtx(); tocando = true;
-    $('va-play').textContent = 'Pausar';
+    atualizarControles();
     tocarCena();
   };
+  $('va-play').onclick = alternarPlay;
+  $('va-play-grande').onclick = alternarPlay;
   $('va-anterior').onclick = () => { parar(); cena = Math.max(0, cena - 1); mostrarCena(); };
   $('va-proxima').onclick = () => {
     parar();
-    if (cena < cenas.length - 1) { cena++; mostrarCena();
-      const c = cenas[cena];
-      if (c.som) playExemploAula(c.som);
-    } else verificacao();
+    if (cena < cenas.length - 1) { cena++; mostrarCena(); }
+    else verificacao();
   };
   $('va-mudo').onclick = () => {
     mudo = !mudo;
-    $('va-mudo').textContent = mudo ? 'Narração: desligada' : 'Narração: ligada';
     $('va-mudo').setAttribute('aria-pressed', String(mudo));
+    $('va-mudo').setAttribute('aria-label', mudo ? 'Narração desligada — tocar pra ligar' : 'Narração ligada — tocar pra desligar');
     if (mudo && window.speechSynthesis) speechSynthesis.cancel();
   };
-  app.querySelectorAll('[data-capitulo]').forEach(b => b.onclick = () => {
-    parar();
-    const idx = cenas.findIndex(c => c.capituloIdx === Number(b.dataset.capitulo));
-    if (idx >= 0) { cena = idx; mostrarCena(); }
-  });
+  $('va-tela-cheia').onclick = async () => {
+    const palco = $('va-palco'), aviso = $('va-tela-aviso');
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (palco.requestFullscreen) await palco.requestFullscreen();
+      else throw new Error('sem fullscreen');
+      aviso.hidden = true;
+    } catch (_) {
+      aviso.hidden = false;
+      aviso.textContent = 'Este aparelho/navegador não deixou abrir tela cheia aqui. A aula continua normal nesta tela — gira o celular pra paisagem que o palco aproveita a largura.';
+    }
+  };
+  const irPraCena = idx => { parar(); cena = Math.max(0, Math.min(idx, cenas.length - 1)); mostrarCena(); };
+  app.querySelectorAll('[data-capitulo]').forEach(b => b.onclick = () =>
+    irPraCena(segmentos[Number(b.dataset.capitulo)].inicio));
+  app.querySelectorAll('[data-segmento]').forEach(b => b.onclick = () =>
+    irPraCena(segmentos[Number(b.dataset.segmento)].inicio));
   mostrarCena();
-  if (cena > 0) $('va-play').textContent = 'Continuar de onde parei';
   const obs = new MutationObserver(() => {
     if (route.name !== 'videoaula') { parar(); obs.disconnect(); }
   });

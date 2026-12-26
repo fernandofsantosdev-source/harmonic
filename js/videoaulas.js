@@ -77,10 +77,10 @@ export function mascoteSVG(estado = 'neutro') {
     `<g stroke="#26221c" stroke-width="4.5" stroke-linecap="round" fill="#26221c">${sobrancelhas}${olhos}${boca}</g>` +
     eq +
     `</g>` +
-    // gravata borboleta verde-água por cima da gola
-    `<g fill="#0d9488"><path d="M120 152 L92 140 a6 6 0 0 0 -8 6 v10 a6 6 0 0 0 8 6 z"/>` +
+    // gravata borboleta prata por cima da gola
+    `<g fill="#c9ccd1"><path d="M120 152 L92 140 a6 6 0 0 0 -8 6 v10 a6 6 0 0 0 8 6 z"/>` +
     `<path d="M120 152 L148 140 a6 6 0 0 1 8 6 v10 a6 6 0 0 1 -8 6 z"/>` +
-    `<rect x="112" y="143" width="16" height="18" rx="5" fill="#0f766e"/></g>` +
+    `<rect x="112" y="143" width="16" height="18" rx="5" fill="#8a8f98"/></g>` +
     `</g></svg>`;
 }
 

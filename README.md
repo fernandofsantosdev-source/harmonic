@@ -172,8 +172,27 @@ Feito por Fernando Fernandes Santos.
   formato `{capitulos:[{titulo,cenas}]}` num arquivo de longas + import —
   o player achata capítulos em cenas sozinho.
 - **Design anti-IA**: sem emoji na interface (ícones SVG de traço), sem
-  gradientes/glow/blur, menu em linhas com divisor, grafite fosco com
-  laranja/verde-água contidos, microcopy direto.
+  gradientes/glow/blur, microcopy direto.
+- **Identidade da logo oficial v2** (H prata, faixa laranja, preto
+  profundo; "Percepção • Harmonia • Evolução"): preto/prata/laranja de
+  ação no app inteiro, tipografia espaçada nos títulos, logo no topo e
+  na home, plano do dia em destaque laranja com o Tom.
+- **Jornal-revista** (`js/capas.js`, namespace `CP`): masthead, manchete
+  do dia e grade de capas — cada um dos 26 artigos tem arte SVG própria
+  gerada por código ligada ao tema (espelho, triângulo do trítono,
+  círculo de quintas, diapasão 440…), cor chapada da identidade. Cursos
+  também ganham capa própria com progresso.
+- **Videoaula e vídeo do artigo em cena de vídeo** (`js/cena-videoaula.js`,
+  namespace `CV`): Tom grande apresentando, teclado de duas oitavas com
+  teclas acendendo sincronizadas ao exemplo (via `onChord` do
+  `playSequence`), graus e pauta na tela, legenda, play grande,
+  play/pause, progresso por capítulo/cena, capítulos clicáveis e tela
+  cheia (Fullscreen API com aviso honesto quando o aparelho não deixa).
+  Todo artigo do Jornal vira vídeo do Tom: roteiro gerado do conteúdo
+  (`roteiroArtigo` em `jornal.js` — abertura, explicação, demonstração
+  A/B ou simples, fechamento convidando pra treinar) além do texto.
 - Bundle Android: ordem …musica-real→ouvido-mic (`MIC`)→escola (`ESC`)→
-  cursos-escola (`CU2`)→jornal (`JR`)→videoaulas (`VA`)→videoaulas-longas-a (`VALA`)→videoaulas-longas-b (`VALB`)→app. Service
-  worker v15 com os módulos novos offline.
+  cursos-escola (`CU2`)→jornal (`JR`)→capas (`CP`)→videoaulas (`VA`)→
+  videoaulas-longas-a (`VALA`)→videoaulas-longas-b (`VALB`)→
+  cena-videoaula (`CV`)→app. Service worker v16 com os módulos novos e
+  as logos offline.
