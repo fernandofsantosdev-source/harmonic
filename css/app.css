@@ -251,7 +251,9 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px}
 @media (max-width:560px){
   h1{font-size:1.65rem}.degree-hero .roman{font-size:3.7rem}.timer-big{font-size:2.7rem}
   #app{padding:17px 14px 122px}.hero{padding:24px 20px 20px}
-  #tabbar button{padding:7px 9px}
+  #tabbar{width:calc(100vw - 16px);padding:6px 2px;border-radius:22px}
+  #tabbar button{padding:6px 4px;font-size:.66rem;flex:1}
+  #tabbar button .ico{font-size:1.15rem}
 }
 :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 
