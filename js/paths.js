@@ -2,7 +2,7 @@
 // andamento, tonalidades e graus de foco do jeito que ele realmente soa.
 export const PATHS = [
   {
-    id: 'completo', name: 'Ouvido Completo', ico: '👂', color: 'orange',
+    id: 'completo', name: 'Ouvido Completo', ico: '◎', color: 'orange',
     tagline: 'O caminho principal: tudo junto, sem ficar refém de um estilo',
     desc: 'O treino completo do HARMONIC: os sete graus, as doze tonalidades, todos os ' +
       'timbres e progressões assembleianas, de forró, conservatório, bossa, pop e sertanejo ' +
@@ -32,7 +32,7 @@ export const PATHS = [
       ] },
   },
   {
-    id: 'gospel', name: 'Ouvido Assembleiano', ico: '⛪', color: 'orange',
+    id: 'gospel', name: 'Ouvido Assembleiano', ico: '♬', color: 'orange',
     tagline: 'Modo raiz: Harpa Cristã, hino e culto de domingo à noite',
     desc: 'O ouvido raiz da Assembleia: hino da Harpa, órgão segurando a congregação, ' +
       'tríade limpa e baixo marcando a fundamental. Aqui o jogo é I–IV–V bem sentido, ' +
@@ -61,7 +61,7 @@ export const PATHS = [
       ] },
   },
   {
-    id: 'forro', name: 'Ouvido do Forró', ico: '🪗', color: 'orange',
+    id: 'forro', name: 'Ouvido do Forró', ico: '♩', color: 'orange',
     tagline: 'Baião e xote: troca rápida entre I, IV e V',
     desc: 'O ouvido do sanfoneiro e do zabumbeiro: harmonia direta, andamento vivo e ' +
       'troca de acorde sem pensar. Quase tudo gira em I–V e I–IV–V nas tonalidades ' +
@@ -86,7 +86,7 @@ export const PATHS = [
       ] },
   },
   {
-    id: 'conservatorio', name: 'Ouvido Conservatório', ico: '🎼', color: 'teal',
+    id: 'conservatorio', name: 'Ouvido Conservatório', ico: '♫', color: 'teal',
     tagline: 'Formação clássica: cadências, inversões e leitura harmônica',
     desc: 'O ouvido do músico de formação: identificar cadências, graus em qualquer ' +
       'tonalidade (inclusive as de bemol), inversões e condução de vozes. Piano solo, ' +
@@ -112,7 +112,7 @@ export const PATHS = [
     inversions: true,
   },
   {
-    id: 'bossa', name: 'Ouvido Bossa & MPB', ico: '🌊', color: 'teal',
+    id: 'bossa', name: 'Ouvido Bossa & MPB', ico: '≈', color: 'teal',
     tagline: 'Harmonia rica: sétimas, ii–V–I e substituições',
     desc: 'O ouvido de quem acompanha MPB: acordes com sétima como padrão, ii–V–I em ' +
       'cadeia e o baixo desenhando a harmonia. Violão e piano suaves, andamento ' +
@@ -136,7 +136,7 @@ export const PATHS = [
       ] },
   },
   {
-    id: 'pop', name: 'Ouvido Pop', ico: '🎤', color: 'orange',
+    id: 'pop', name: 'Ouvido Pop', ico: '♪', color: 'orange',
     tagline: 'Quatro acordes que movem o rádio',
     desc: 'O ouvido de quem tira música de ouvido no streaming: o ciclo I–V–vi–IV e ' +
       'suas rotações em banda completa. Reconhecer em que ponto do ciclo a música ' +
@@ -159,7 +159,7 @@ export const PATHS = [
       ] },
   },
   {
-    id: 'sertanejo', name: 'Ouvido Sertanejo', ico: '🤠', color: 'orange',
+    id: 'sertanejo', name: 'Ouvido Sertanejo', ico: '♩', color: 'orange',
     tagline: 'Modão e universitário: violão, ciclo e sofrência',
     desc: 'Do modão ao universitário: ciclos simples no violão, o vi aparecendo na ' +
       'hora da sofrência e o V preparando o refrão que todo mundo canta. Tonalidades ' +

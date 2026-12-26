@@ -18,6 +18,8 @@ const defaultState = () => ({
   absolute: { level: 1, stats: {}, best: {} }, // ouvido absoluto artificial
   profile: null,           // diagnóstico do ouvido {date, level, overall, skills, degrees, goal}
   course: {},              // grau: {stage, best:{fase:acertos}, mastered}
+  aulas: {},               // cursos didáticos: aulaId -> {done:true, date}
+  musicas: {},             // biblioteca: musicaId -> {jogadas, melhor, total}
   custom: [],              // progressões criadas {name, degrees, keyId}
   favorites: [],           // ids de progressões favoritas
 });
@@ -75,6 +77,37 @@ export function recordSession({ type, seconds, correct = 0, total = 0 }) {
 
 export function markLearned(degree) {
   if (!state.learned.includes(degree)) { state.learned.push(degree); save(); }
+}
+
+// Cursos didáticos (js/cursos.js): progresso por aula, sem tocar nos
+// dados antigos — estado salvo sem `aulas` ganha o objeto vazio no load.
+export function aulaConcluida(aulaId) {
+  return !!(state.aulas && state.aulas[aulaId] && state.aulas[aulaId].done);
+}
+export function marcarAula(aulaId, done = true) {
+  if (!state.aulas) state.aulas = {};
+  if (done) state.aulas[aulaId] = { done: true, date: new Date().toISOString() };
+  else delete state.aulas[aulaId];
+  save();
+}
+export function progressoAulas(aulaIds) {
+  const total = aulaIds.length;
+  const done = aulaIds.filter(id => aulaConcluida(id)).length;
+  return { done, total, pct: total ? Math.round(100 * done / total) : 0 };
+}
+
+// Biblioteca de músicas: melhor pontuação por música
+export function registrarMusica(musicaId, acertos, total) {
+  if (!state.musicas) state.musicas = {};
+  const m = state.musicas[musicaId] || { jogadas: 0, melhor: 0, total };
+  m.jogadas++; m.total = total;
+  if (acertos > m.melhor) m.melhor = acertos;
+  state.musicas[musicaId] = m;
+  save();
+  return m;
+}
+export function progressoMusica(musicaId) {
+  return (state.musicas && state.musicas[musicaId]) || null;
 }
 
 // Taxa com suavização (poucas amostras não viram 0%/100% definitivo)

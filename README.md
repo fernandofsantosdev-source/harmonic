@@ -10,6 +10,19 @@ qualquer estilo, sem depender de partitura ou cifra.
 
 ## O que funciona
 
+- **Cursos didáticos (Aprender)** — 7 cursos, 42 aulas que ENSINAM antes de
+  exercitar: conceito simples → demonstração em áudio → o que prestar atenção →
+  aluno tenta reconhecer → correção explicando o motivo → resumo → exercício.
+  Fundamentos, graus um a um, funções e cadências, campo menor, ritmo/métrica,
+  melodia/ditado e harmonia assembleiana. Caminho por dificuldade N1–N8
+  (sensação → função → grau → progressão → antecipação → músicas reais) e
+  progresso salvo por aula.
+- **Biblioteca de músicas** — 205 músicas reais por estilo e dificuldade: ouve a
+  progressão principal simplificada (só harmonia sintetizada, sem letra nem
+  gravação) e responde grau por grau, com feedback por acorde.
+- **Navegação em 5 áreas** — Início (próxima aula + resumo), Aprender, Treinar,
+  Imersão e Progresso (evolução, confusões detectadas e recomendação de aula).
+
 - **Trilha em 6 etapas** — graus um a um (sensação, comportamento, relação com a
   tônica), comparação auditiva, funções T/S/D, reconhecimento de graus,
   antecipação harmônica e aplicação em progressões de louvor/pop.

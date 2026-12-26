@@ -1,7 +1,7 @@
 // HARMONIC — offline com atualização: serve do cache e revalida em segundo plano
-const CACHE = 'harmonic-v11';
+const CACHE = 'harmonic-v12';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/theory.js',
-  'js/audio.js', 'js/store.js', 'js/paths.js', 'icon.svg', 'icon-192.png',
+  'js/audio.js', 'js/store.js', 'js/paths.js', 'js/cursos.js', 'js/musicas.js', 'icon.svg', 'icon-192.png',
   'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
