@@ -1,6 +1,6 @@
 :root{
   --bg:#08080a; --bg2:#101013; --panel:rgba(255,255,255,.045); --panel2:rgba(255,255,255,.07);
-  --line:rgba(255,255,255,.09); --text:#f6f3ee; --muted:#aaa49b; --faint:#8f897f;
+  --line:rgba(255,255,255,.09); --text:#f6f3ee; --muted:#bcb6ac; --faint:#a8a196;
   --orange:#ff7a1a; --orange2:#ffa04d; --teal:#2dd4bf;
   --good:#34d399; --bad:#f87171; --radius:16px;
   --shadow:0 8px 24px rgba(0,0,0,.38);
@@ -63,7 +63,7 @@ p{color:var(--muted)}
   padding:15px 27px;font-size:1rem;transition:transform .13s,filter .13s,box-shadow .13s;text-decoration:none}
 .btn:hover{filter:brightness(1.07)}
 .btn:active{transform:scale(.965)}
-.btn.primary{background:var(--orange);color:#fff;box-shadow:0 6px 18px rgba(255,110,0,.28)}
+.btn.primary{background:var(--orange);color:#201005;box-shadow:0 6px 18px rgba(255,110,0,.28)}
 .btn.teal{background:#0d9488;color:#fff;box-shadow:0 6px 18px rgba(20,184,166,.24)}
 .btn.ghost{background:rgba(255,255,255,.055);color:var(--text);border:1px solid var(--line);
   backdrop-filter:blur(8px)}
@@ -222,7 +222,7 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px}
   cursor:pointer;transition:.18s}
 #tabbar button .ico{font-size:1.38rem;line-height:1;transition:transform .18s}
 #tabbar button:hover{color:var(--text)}
-#tabbar button.on{color:#fff;background:var(--orange)}
+#tabbar button.on{color:#201005;background:var(--orange)}
 #tabbar button.on .ico{transform:translateY(-1px) scale(1.1)}
 #toast{position:fixed;left:50%;bottom:112px;transform:translate(-50%,16px);z-index:60;
   background:rgba(30,30,36,.94);backdrop-filter:blur(12px);border:1px solid rgba(255,122,26,.4);
@@ -249,3 +249,105 @@ input[type=range]{width:100%;accent-color:var(--orange);height:36px}
   background:rgba(10,26,24,.92);backdrop-filter:blur(12px);color:#5eead4;font:inherit;
   font-weight:750;font-size:.88rem;padding:11px 20px;border-radius:999px;cursor:pointer;
   box-shadow:0 16px 40px rgba(0,0,0,.55);animation:rise .3s ease both}
+
+/* ---------- acabamento: acessibilidade, toque, responsivo ---------- */
+/* sem rolagem horizontal nem mídia estourando a tela */
+html,body{overflow-x:clip}
+img,svg,video{max-width:100%;height:auto}
+.view,.card,.menu-item,.grid>*,.row>*,.bar-row>*{min-width:0}
+h1,h2,h3,p,.small,.tiny{overflow-wrap:break-word}
+.grid.cols2{grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+.grid.cols3{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+
+/* entrada de tela discreta (a animação base já existia; só suaviza) */
+.view{animation-duration:.28s}
+.view .card,.view .menu-item{animation-duration:.38s}
+
+/* foco visível forte em tudo que é interativo */
+:focus-visible{outline:3px solid var(--teal);outline-offset:3px;border-radius:6px}
+.btn:focus-visible,.chip:focus-visible,.answer:focus-visible,.menu-item:focus-visible,
+#tabbar button:focus-visible,.icon-btn:focus-visible,.play-orb:focus-visible,
+#imm-chip:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.switch input:focus-visible + .track{outline:3px solid var(--teal);outline-offset:3px}
+select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:1px}
+
+/* alvos de toque >= 44px */
+.btn{min-height:48px}
+.btn.small-btn{min-height:44px}
+.chip{min-height:44px}
+.answer{min-height:64px}
+.icon-btn{min-width:45px;min-height:45px}
+#tabbar button{min-height:52px;min-width:44px}
+#imm-chip{min-height:44px}
+select,input[type=text],input[type=number]{min-height:48px}
+input[type=range]{height:44px}
+.switch{height:44px}
+.switch .track{top:6px;bottom:6px}
+
+/* skip link + utilitário p/ leitor de tela */
+.skip-link{position:fixed;left:14px;top:-64px;z-index:100;background:var(--orange);
+  color:#201005;font-weight:800;padding:12px 20px;border-radius:999px;text-decoration:none;
+  transition:top .18s}
+.skip-link:focus{top:calc(12px + env(safe-area-inset-top))}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* estados vazio / erro / carregando */
+.empty-state{border:1.5px dashed rgba(255,255,255,.16);border-radius:var(--radius);
+  padding:30px 22px;text-align:center;color:var(--muted);background:rgba(255,255,255,.025)}
+.empty-state h3{color:var(--text);margin-bottom:6px}
+.error-box{border:1px solid rgba(248,113,113,.55);background:rgba(248,113,113,.08);
+  border-radius:var(--radius);padding:17px 19px;color:#fecaca}
+.error-box strong{color:#fca5a5}
+.skeleton{border-radius:12px;min-height:18px;color:transparent;user-select:none;
+  background:linear-gradient(100deg,rgba(255,255,255,.05) 40%,rgba(255,255,255,.11) 50%,
+    rgba(255,255,255,.05) 60%);background-size:200% 100%;
+  animation:skeletonSlide 1.4s ease-in-out infinite}
+@keyframes skeletonSlide{from{background-position:120% 0}to{background-position:-80% 0}}
+
+/* blur é caro em celular fraco: reduz no mobile, some nos botões */
+@media (max-width:640px){
+  .icon-btn,.btn.ghost{backdrop-filter:none}
+  #toast,#imm-chip{backdrop-filter:blur(5px)}
+}
+
+/* celular pequeno: nada cortado nem estourando */
+@media (max-width:380px){
+  #app{padding:14px 12px 118px}
+  h1{font-size:1.5rem}
+  .hero{padding:21px 17px 18px}
+  .card{padding:17px}
+  .topbar{gap:10px}
+  .logo-mark{width:42px;height:42px;border-radius:13px}
+  .wordmark{font-size:.95rem;letter-spacing:.2em}
+  .tagline{font-size:.76rem}
+  .menu-item{padding:16px 14px;gap:12px}
+  .menu-item .ico{width:46px;height:46px;border-radius:14px;font-size:1.3rem}
+  .answers{gap:9px;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+  .answer{padding:17px 7px}
+  .answer .big{font-size:1.4rem}
+  .seq{gap:7px}
+  .seq .slot{min-width:62px;padding:14px 5px;font-size:1.14rem}
+  .btn{padding:14px 20px}
+  .chip{padding:8px 12px}
+  .degree-hero .roman{font-size:3.2rem}
+  .timer-big{font-size:2.35rem}
+  .stat-num{font-size:1.7rem}
+  .bar-row{grid-template-columns:40px 1fr 48px;gap:8px}
+  .play-orb{width:96px;height:96px}
+}
+
+/* movimento reduzido: vale p/ tudo, não só wave/view */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important}
+  .wave i,.play-orb.playing,.play-orb.playing::after,.skeleton{animation:none!important}
+  .view,.view .card,.view .menu-item,.feedback,#imm-chip{animation:none!important}
+}
+
+/* modo de alto contraste do sistema */
+@media (forced-colors:active){
+  :focus-visible{outline:3px solid Highlight}
+  .chip.on,.chip.teal-on,#tabbar button.on{border:2px solid Highlight}
+}

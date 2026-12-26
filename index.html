@@ -4,23 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HARMONIC — sente a harmonia</title>
-<meta name="description" content="Treinamento de percepção harmônica: reconhece graus, funções e progressões pelo ouvido.">
-<meta name="theme-color" content="#0a0a0b">
+<meta name="description" content="Treinamento de percepção harmônica pelo ouvido: graus, funções e progressões, com curso dos graus, teste de nível, biblioteca de músicas e caminhos por estilo.">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HARMONIC">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
 <meta property="og:title" content="HARMONIC — sente a harmonia">
 <meta property="og:description" content="Curso de percepção dos graus, teste de nível do ouvido e caminhos: assembleiano raiz, forró, conservatório, bossa, pop e sertanejo.">
 <meta property="og:image" content="icon-512.png">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<main id="app"></main>
-<button id="imm-chip" hidden>☾ Imersão tocando · voltar</button>
+<a class="skip-link" href="#app">Pular para o conteúdo</a>
+<main id="app" tabindex="-1" aria-label="Conteúdo principal"></main>
+<noscript><div class="error-box" style="margin:24px 18px">O HARMONIC precisa de JavaScript ligado pra tocar e treinar teu ouvido. Ativa o JavaScript do navegador e recarrega a página.</div></noscript>
+<button type="button" id="imm-chip" hidden aria-label="Imersão tocando — voltar para a imersão">☾ Imersão tocando · voltar</button>
 <nav id="tabbar" aria-label="Navegação principal"></nav>
-<div id="toast" role="status"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

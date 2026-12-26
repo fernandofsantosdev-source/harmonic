@@ -6,6 +6,8 @@ import * as ST from './store.js';
 import { PATHS, pathById } from './paths.js';
 import * as CU from './cursos.js';
 import * as MU from './musicas.js';
+import * as PR from './professor.js';
+import * as EN from './ensaio.js';
 
 const app = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -75,22 +77,22 @@ function render() {
   const tabAtiva = ['cursos','curso-didatico','aula','trilha','licao','curso','modulo',
     'aula-guiada','curso-treino'].includes(route.name) ? 'cursos'
     : ['progresso','estatisticas','perfil','diagnostico'].includes(route.name) ? 'progresso'
-    : ['exercicio','caminho','cantar','ditado','absoluto','ritmo','leitura','diario','personalizado','musicas','musica-jogo'].includes(route.name) ? 'treinar'
+    : ['exercicio','caminho','cantar','ditado','absoluto','ritmo','leitura','diario','personalizado','musicas','musica-jogo','ensaio','progressoes'].includes(route.name) ? 'treinar'
     : route.name;
   tabbar.innerHTML = TABS.map(t =>
-    `<button data-tab="${t.id}" class="${tabAtiva===t.id?'on':''}" aria-label="${t.label}">
+    `<button data-tab="${t.id}" class="${tabAtiva===t.id?'on':''}" aria-label="${t.label}"${tabAtiva===t.id?' aria-current="page"':''}>
        <span class="ico">${t.ico}</span>${t.label}</button>`).join('');
   tabbar.querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.tab));
   const views = { inicio:viewHome, cursos:viewCursos, 'curso-didatico':viewCursoDidatico,
     aula:viewAulaDidatica, progresso:viewProgresso, musicas:viewMusicas,
-    'musica-jogo':viewMusicaJogo, trilha:viewTrail, licao:viewLesson, treinar:viewTrain,
+    'musica-jogo':viewMusicaJogo, ensaio:viewEnsaio, progressoes:viewProgressoes, trilha:viewTrail, licao:viewLesson, treinar:viewTrain,
     exercicio:viewExercise, caminho:viewPath, curso:viewCourse, modulo:viewModule,
     'aula-guiada':viewGuidedLesson, 'curso-treino':viewCourseTraining,
     diagnostico:viewDiagnostic, perfil:viewProfile, cantar:viewSing, ditado:viewDictation,
     absoluto:viewAbsolute, ritmo:viewRhythm, diario:viewDaily, estatisticas:viewStats, leitura:viewSightSinging, imersao:viewImmersion, personalizado:viewCustom, ajustes:viewSettings };
   (views[route.name] || viewHome)();
   const h = app.querySelector('h1');
-  if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; }
+  if (h) { h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; try { h.focus({ preventScroll: true }); } catch (_) {} }
 }
 function header(sub = 'sente a harmonia') {
   return `<div class="topbar">
@@ -189,8 +191,9 @@ function viewHome() {
 
     <button class="menu-item" id="home-daily" style="margin-top:22px;--accent:#ff7a1a">
       <div class="ico">↻</div>
-      <div style="flex:1"><h3>Treino do dia · ~12 min</h3>
-      <p>Sessão montada do teu perfil: curso, ditado cantado, absoluto artificial e teu estilo.</p></div>
+      <div style="flex:1"><h3>Plano de hoje · professor</h3>
+      <p>${esc((PR.planoDoDia(s, { cursos: CU.CURSOS, musicas: MU.MUSICAS })[0] || {}).titulo || 'Sessão curta e misturada')}.
+      Revisão, tua confusão, próxima aula e música — na ordem certa.</p></div>
       <span class="arrow">›</span></button>
     ${ST.S().profile
       ? `<button class="menu-item" id="home-profile" style="margin-top:14px;--accent:#2dd4bf">
@@ -558,7 +561,7 @@ function playExemploAula(ex) {
   } else if (ex.acordes) {
     chords = ex.acordes.map(ns => ({ notes: ns, bass: Math.min(...ns) - 12 }));
     currentSeq = A.playSequence(chords, { bpm, beatsPerChord: beats,
-      instrument: instrumento, bass: s.bass });
+      instrument: instrumento, bass: s.bass, voiceLead: false });
   } else if (ex.menor) {
     const key = T.MINOR_KEYS.find(k => k.id === ex.keyId) || T.MINOR_KEYS[0];
     chords = (ex.graus || [1]).map(g => T.minorChord(key, g, !!ex.setima));
@@ -752,6 +755,43 @@ function viewAulaDidatica() {
 }
 
 // ---------- PROGRESSO ----------
+
+// Gráfico honesto: só desenha o que o log de respostas realmente tem.
+function graficoEvolucao(s) {
+  const log = (s.respostasLog || []).map(r => ({ date: r.d, degree: r.grau, correct: r.ok }));
+  const ev = PR.evolucaoPorGrau({ ...s, respostas: log });
+  if (ev.fonte !== 'historico' || log.length < 8) {
+    return `<div class="empty-state"><h3>Ainda sem histórico suficiente</h3>
+      <p>Treina alguns dias e a curva de acertos por grau aparece aqui — com dados reais, sem enfeite.
+      ${log.length ? `Já há ${log.length} respostas registradas.` : ''}</p></div>`;
+  }
+  const porDia = {};
+  for (const r of log) { (porDia[r.date] ||= { seen: 0, correct: 0 }); porDia[r.date].seen++; if (r.correct) porDia[r.date].correct++; }
+  const dias = Object.keys(porDia).sort().slice(-14);
+  const W = 320, H = 110, pad = 24;
+  const pts = dias.map((d, i) => {
+    const x = pad + (dias.length === 1 ? (W - 2 * pad) / 2 : i * (W - 2 * pad) / (dias.length - 1));
+    const taxa = porDia[d].correct / porDia[d].seen;
+    return [x, H - pad - taxa * (H - 2 * pad), d, Math.round(taxa * 100), porDia[d].seen];
+  });
+  const linha = pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"
+      aria-label="Acertos por dia nos últimos ${dias.length} dias de treino">
+      <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="rgba(255,255,255,.18)"/>
+      <line x1="${pad}" y1="${pad}" x2="${W - pad}" y2="${pad}" stroke="rgba(255,255,255,.08)" stroke-dasharray="3 4"/>
+      <polyline points="${linha}" fill="none" stroke="#ff7a1a" stroke-width="2.5" stroke-linejoin="round"/>
+      ${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#2dd4bf"><title>${p[2]}: ${p[3]}% em ${p[4]} respostas</title></circle>`).join('')}
+    </svg>
+    <p class="tiny">% de acertos por dia (últimos ${dias.length} dias com treino, ${log.length} respostas no total).
+    Dia com poucas respostas balança mais — olha a tendência, não um ponto só.</p>
+    <div class="bars" style="margin-top:12px">
+      ${[1,2,3,4,5,6,7].map(n => { const g = ev.graus[n]; return `<div class="bar-row">
+        <span class="roman">${T.degreeInfo(n).roman}</span>
+        <div class="bar-track"><div class="bar-fill ${g.taxa != null && g.taxa < 0.6 ? 'low' : ''}" style="width:${g.taxa != null ? Math.round(g.taxa * 100) : 0}%"></div></div>
+        <span class="small">${g.seen ? Math.round(g.taxa * 100) + '% · ' + g.seen : 'novo'}</span></div>`; }).join('')}
+    </div>`;
+}
+
 function viewProgresso() {
   const s = ST.S(), overall = ST.overallRate(), conf = ST.topConfusion();
   const weak = ST.weakest(), strong = ST.strongest();
@@ -800,6 +840,8 @@ function viewProgresso() {
         <div class="bar-track"><div class="bar-fill ${d.rate < 0.6 ? 'low' : ''}" style="width:${d.seen ? Math.round(d.rate * 100) : 0}%"></div></div>
         <span class="small">${d.seen ? Math.round(d.rate * 100) + '%' : 'novo'}</span></div>`).join('')}
     </div></div>
+    <h2>Evolução</h2>
+    <div class="card">${graficoEvolucao(s)}</div>
     <h2>Cursos</h2>
     <div class="grid">${CU.CURSOS.map(cursoCard).join('')}</div>
     <h2>Histórico</h2>
@@ -1058,6 +1100,16 @@ function viewTrain() {
       <div class="ico">◎</div><div><h3>Treino focado: ${T.degreeInfo(conf.a).roman} × ${T.degreeInfo(conf.b).roman}</h3>
       <p>Tu confundiu esses dois ${conf.count} vezes. Comparação direta em várias tonalidades.</p></div>
       <span class="arrow">›</span></button>` : ''}
+    <button class="menu-item" id="train-ensaio" style="margin-bottom:14px;--accent:#ffb020">
+      <div class="ico">⛪</div>
+      <div style="flex:1"><h3>Preparação pra ensaio e culto</h3>
+      <p>Escolhe a tonalidade do culto: progressões assembleianas, subida de meio tom e tirar música de ouvido passo a passo.</p></div>
+      <span class="arrow">›</span></button>
+    <button class="menu-item" id="train-progressoes" style="margin-bottom:14px;--accent:#2dd4bf">
+      <div class="ico">≣</div>
+      <div style="flex:1"><h3>Biblioteca de progressões</h3>
+      <p>${EN.PROGRESSOES_BIBLIOTECA.length} progressões nomeadas por estilo: ouve, tenta nomear os graus, revela e treina.</p></div>
+      <span class="arrow">›</span></button>
     <button class="menu-item" id="train-musicas" style="margin-bottom:14px;--accent:#ff7a1a">
       <div class="ico">♪</div>
       <div style="flex:1"><h3>Biblioteca de músicas: fala os graus</h3>
@@ -1073,6 +1125,8 @@ function viewTrain() {
   const cb = document.getElementById('confusion-btn');
   if (cb) cb.onclick = () => go('exercicio', { type:'confusion', a: conf.a, b: conf.b });
   document.getElementById('train-musicas').onclick = () => go('musicas');
+  document.getElementById('train-ensaio').onclick = () => go('ensaio');
+  document.getElementById('train-progressoes').onclick = () => go('progressoes');
   app.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
     if (b.dataset.ex === 'custom') go('personalizado');
     else if (b.dataset.ex === 'sing') go('cantar');
@@ -1099,6 +1153,7 @@ function seqPlayer(degrees, key, opts = {}) {
       bpm: opts.bpm || s.bpm, beatsPerChord: opts.beats || 4,
       instrument: opts.instrument || s.instrument,
       bass: opts.bass ?? s.bass, onChord: opts.onChord,
+      voiceLead: opts.inversions ? false : undefined,
     });
     return currentSeq.promise;
   };
@@ -1326,7 +1381,7 @@ EXERCISE_TITLES['path'] = 'Caminho de ouvido';
 function viewExercise() {
   const type = route.params.type || 'compare';
   const total = 8;
-  let idx = 0, score = 0, q = null, answered = false, qStart = 0, multiPos = 0, multiHits = 0;
+  let idx = 0, score = 0, q = null, answered = false, qStart = 0, multiPos = 0, multiHits = 0, errosSeguidos = 0;
   sessionStart = Date.now();
   const gen = () => {
     if (type === 'degree-focus') return genDegreeFocus(route.params.degree);
@@ -1387,7 +1442,7 @@ function viewExercise() {
 
   function finishQuestion(correct, chosenValue) {
     answered = true;
-    if (correct) score++;
+    if (correct) { score++; errosSeguidos = 0; } else errosSeguidos++;
     const ms = Date.now() - qStart;
     if (q.record && q.record.degree) {
       ST.recordAnswer({ degree: q.record.degree,
@@ -1408,14 +1463,25 @@ function viewExercise() {
            : 'vivem colados nas progressões'}.
          Pra diferenciar: ${esc(T.degreeInfo(grauCerto).feel)}
          Já o ${T.degreeInfo(grauEscolhido).roman}: ${esc(T.degreeInfo(grauEscolhido).feel)}</p>` : '';
-    $('ex-feedback').innerHTML = `<div class="feedback ${correct ? 'good' : 'bad'}">
+    const alt = (!correct && grauCerto && grauEscolhido)
+      ? PR.explicacaoAlternativa(grauCerto, grauEscolhido, errosSeguidos) : null;
+    $('ex-feedback').innerHTML = `<div class="feedback ${correct ? 'good' : 'bad'}" aria-live="polite">
       <strong>${correct ? '✓ Reconheceu — e o porquê é esse:' : '✗ Ainda não. O que aconteceu foi:'}</strong>
       <p style="margin-top:6px">${esc(q.explain(chosenValue))}</p>
       ${extraConfusao}
+      ${alt ? `<div style="margin-top:12px;border-top:1px solid rgba(255,255,255,.14);padding-top:12px">
+        <strong>${esc(alt.titulo)}</strong>
+        <p style="margin-top:6px">${esc(alt.texto)}</p>
+        <p class="small" style="margin-top:6px">${esc(alt.dica)}</p>
+        <button class="btn ghost small-btn" id="ex-comparar-ab" style="margin-top:10px">Ouvir os dois lado a lado</button>
+      </div>` : ''}
       <div class="row" style="margin-top:12px">
         <button class="btn ghost small-btn" id="ex-ouvir-de-novo">↻ Ouvir de novo</button>
         ${grauCerto ? `<button class="btn ghost small-btn" id="ex-revisar-aula">Revisar a aula do ${T.degreeInfo(grauCerto).roman}</button>` : ''}
       </div></div>`;
+    const cab = document.getElementById('ex-comparar-ab');
+    if (cab && grauCerto && grauEscolhido) cab.onclick = () =>
+      seqPlayer([1, grauEscolhido, grauCerto, grauEscolhido, grauCerto], randomKey(), { beats: 3 })();
     const odn = document.getElementById('ex-ouvir-de-novo');
     if (odn) odn.onclick = () => playQ();
     const ra = document.getElementById('ex-revisar-aula');
@@ -1570,6 +1636,7 @@ function stopImmersion(rerender = true) {
   clearInterval(immersion.timerInt);
   immersion = null;
   A.stopAll();
+  A.setPlaybackState('none'); A.setNowPlaying(null);
   if (window.speechSynthesis) speechSynthesis.cancel();
   const overlay = document.getElementById('rest-overlay');
   if (overlay) overlay.remove();
@@ -1596,6 +1663,12 @@ function startImmersion(cfg) {
     }
     if (left <= 0) finishImmersion(true);
   }, 500);
+  A.setNowPlaying({ title: cfg.rest ? 'HARMONIC · Modo Descanso' : 'HARMONIC · Imersão harmônica',
+    artist: 'Percepção harmônica', album: 'HARMONIC' });
+  A.setPlaybackState('playing');
+  A.setMediaHandlers({ pause: () => { if (immersion) immersion.paused = true; A.setPlaybackState('paused'); },
+    play: () => { if (immersion) immersion.paused = false; A.setPlaybackState('playing'); },
+    stop: () => stopImmersion() });
   immersionLoop(cfg);
   updateImmChip();
 }
@@ -3475,61 +3548,160 @@ function genMinorRecognition() {
 }
 
 // ---------- TREINO DO DIA ----------
+
+// ---------- PREPARAÇÃO PRA ENSAIO / CULTO ----------
+function viewEnsaio() {
+  let keyId = route.params.keyId || (settings().keyId || 'G');
+  const menor = /m$/.test(keyId) && !/maj/.test(keyId) && T.MINOR_KEYS.some(k => k.id === keyId);
+  const roteiro = EN.roteiroEnsaio(keyId);
+  const subida = EN.subidaMeioTom(keyId);
+  const keyObj = menor ? T.MINOR_KEYS.find(k => k.id === keyId) : T.keyById(keyId);
+  const tocarGraus = (graus, bpm) => {
+    A.ensureCtx(); stopAudio();
+    const chords = graus.map(g => menor ? T.minorChord(keyObj, g) : T.chordFor(keyObj, g));
+    currentSeq = A.playSequence(chords, { bpm: bpm || 76, beatsPerChord: 4,
+      instrument: settings().instrument, bass: settings().bass });
+    A.setNowPlaying({ title: `Ensaio em ${keyObj.name}: ${graus.join('–')}`, artist: 'HARMONIC', album: 'Preparação pra ensaio' });
+    A.setPlaybackState('playing');
+    currentSeq.promise.then(() => A.setPlaybackState('paused'));
+  };
+  app.innerHTML = `<div class="view">${header('preparação pra ensaio')}
+    <h1>Ensaio e culto</h1>
+    <p style="margin:8px 0 16px">Escolhe a tonalidade que o vocalista canta. O roteiro treina
+    as voltas que tu vai ouvir no culto — e a subida de meio tom que pega todo mundo desprevenido.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px" role="group" aria-label="Tonalidade do culto">
+      ${T.KEYS.map(k => `<button class="chip ${k.id === keyId ? 'on' : ''}" data-key="${k.id}" aria-pressed="${k.id === keyId}">${esc(k.name.replace(' maior',''))}</button>`).join('')}
+      ${T.MINOR_KEYS.map(k => `<button class="chip ${k.id === keyId ? 'on' : ''}" data-key="${k.id}" aria-pressed="${k.id === keyId}">${esc(k.name)}</button>`).join('')}
+    </div>
+    <div class="card" style="margin-top:18px;border-color:rgba(255,176,32,.45)">
+      <h3>Subida de meio tom: ${esc(subida.de.name)} → ${esc(subida.para.name)}</h3>
+      <p class="small" style="margin-top:6px">${subida.oQueMuda.map(esc).join(' ')}</p>
+      <p class="small" style="margin-top:8px">Antes: ${subida.acordesAntes.map(a => esc(a.acorde || a)).join(' · ')}<br>
+      Depois: ${subida.acordesDepois.map(a => esc(a.acorde || a)).join(' · ')}</p>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost small-btn" id="ensaio-subida-antes">Ouvir antes da subida</button>
+        <button class="btn primary small-btn" id="ensaio-subida-depois">Ouvir já subido</button>
+      </div>
+    </div>
+    <h2>Roteiro em ${esc(keyObj.name)}</h2>
+    <div class="grid">
+      ${roteiro.map((et, i) => `<div class="menu-item" style="--accent:#ffb020">
+        <div class="ico">${i + 1}</div>
+        <div style="flex:1"><h3>${esc(et.titulo)}</h3><p>${esc(et.desc)}</p>
+        ${et.acordes ? `<p class="tiny" style="margin-top:5px">${et.acordes.map(a => esc(a.acorde || a)).join(' – ')}</p>` : ''}</div>
+        ${et.graus ? `<button class="btn ghost small-btn" data-etapa="${i}" aria-label="Ouvir etapa ${i + 1}">▶ Ouvir</button>` : ''}
+      </div>`).join('')}
+    </div>
+    <button class="btn primary block" id="ensaio-musicas" style="margin-top:18px">Treinar com músicas de louvor →</button>
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-key]').forEach(b => b.onclick = () => go('ensaio', { keyId: b.dataset.key }));
+  app.querySelectorAll('[data-etapa]').forEach(b => b.onclick = () => {
+    const et = roteiro[Number(b.dataset.etapa)];
+    if (et && et.graus) tocarGraus(et.graus, et.bpm);
+  });
+  document.getElementById('ensaio-subida-antes').onclick = () => tocarGraus([1,4,5,1], 76);
+  document.getElementById('ensaio-subida-depois').onclick = () => {
+    // mesma volta, meio tom acima: transpõe a tônica
+    A.ensureCtx(); stopAudio();
+    const base = menor ? T.minorChord(keyObj, 1) : T.chordFor(keyObj, 1);
+    const graus = [1,4,5,1];
+    const chords = graus.map(g => {
+      const c = menor ? T.minorChord(keyObj, g) : T.chordFor(keyObj, g);
+      return { ...c, root: (c.root || base.root) + 1, bass: c.bass + 1, notes: c.notes.map(n => n + 1) };
+    });
+    currentSeq = A.playSequence(chords, { bpm: 76, beatsPerChord: 4,
+      instrument: settings().instrument, bass: settings().bass });
+  };
+  document.getElementById('ensaio-musicas').onclick = () => go('musicas');
+}
+
+// ---------- BIBLIOTECA DE PROGRESSÕES ----------
+function viewProgressoes() {
+  const estilos = [...new Set(EN.PROGRESSOES_BIBLIOTECA.map(p => p.estilo))];
+  let estilo = route.params.estilo || 'todos';
+  const lista = estilo === 'todos' ? EN.PROGRESSOES_BIBLIOTECA : EN.progressoesPorEstilo(estilo);
+  const reveladas = new Set();
+  const renderLista = () => {
+    const el = document.getElementById('prog-lista');
+    el.innerHTML = lista.length ? lista.map(p => `<div class="card" style="margin-bottom:12px">
+      <div class="row" style="justify-content:space-between;align-items:flex-start">
+        <div><h3>${esc(p.nome)}</h3>
+        <p class="tiny">${esc(p.estilo)} · dificuldade ${p.dificuldade}${p.menor ? ' · campo menor' : ''}</p></div>
+        <span class="chip">${reveladas.has(p.id) ? p.graus.map(g => p.menor ? T.MINOR_DEGREES[g-1].roman : T.degreeInfo(g).roman).join(' – ') : '? – ? – ?'}</span>
+      </div>
+      <p class="small" style="margin-top:8px">${reveladas.has(p.id) ? esc(p.ctx) : 'Ouve primeiro. Tenta falar os graus em voz alta antes de revelar.'}</p>
+      ${reveladas.has(p.id) ? `<p class="small teal" style="margin-top:6px">Como ouvir: ${esc(p.comoOuvir)}</p>` : ''}
+      <div class="row" style="margin-top:12px;flex-wrap:wrap">
+        <button class="btn primary small-btn" data-ouvir="${p.id}">▶ Ouvir</button>
+        <button class="btn ghost small-btn" data-revelar="${p.id}">${reveladas.has(p.id) ? 'Esconder graus' : 'Revelar graus'}</button>
+        <button class="btn ghost small-btn" data-treinar="${p.id}">Treinar reconhecimento</button>
+      </div></div>`).join('')
+      : '<div class="empty-state"><h3>Nenhuma progressão aqui</h3><p>Troca o estilo pra ver outras.</p></div>';
+    el.querySelectorAll('[data-ouvir]').forEach(b => b.onclick = () => {
+      const p = EN.progressaoById(b.dataset.ouvir);
+      A.ensureCtx(); stopAudio();
+      const key = p.menor ? T.rand(T.MINOR_KEYS) : randomKey();
+      const chords = p.graus.map(g => p.menor ? T.minorChord(key, g) : T.chordFor(key, g));
+      currentSeq = A.playSequence(chords, { bpm: 76, beatsPerChord: 4,
+        instrument: settings().instrument, bass: settings().bass });
+      toast(`Em ${key.name} — graus escondidos`);
+    });
+    el.querySelectorAll('[data-revelar]').forEach(b => b.onclick = () => {
+      reveladas.has(b.dataset.revelar) ? reveladas.delete(b.dataset.revelar) : reveladas.add(b.dataset.revelar);
+      renderLista();
+    });
+    el.querySelectorAll('[data-treinar]').forEach(b => b.onclick = () =>
+      go('exercicio', { type: 'recognition' }));
+  };
+  app.innerHTML = `<div class="view">${header('biblioteca de progressões')}
+    <h1>Progressões</h1>
+    <p style="margin:8px 0 16px">O caminho harmônico tem nome e sobrenome. Ouve sem olhar,
+    fala os graus, depois revela e confere como ouvir da próxima vez.</p>
+    <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:16px" role="group" aria-label="Filtrar por estilo">
+      <button class="chip ${estilo === 'todos' ? 'on' : ''}" data-estilo="todos" aria-pressed="${estilo === 'todos'}">Todos</button>
+      ${estilos.map(e => `<button class="chip ${estilo === e ? 'on' : ''}" data-estilo="${esc(e)}" aria-pressed="${estilo === e}">${esc(e)}</button>`).join('')}
+    </div>
+    <div id="prog-lista"></div>
+  </div>`;
+  bindHeader();
+  app.querySelectorAll('[data-estilo]').forEach(b => b.onclick = () =>
+    go('progressoes', { estilo: b.dataset.estilo }));
+  renderLista();
+}
+
 function viewDaily() {
   const s = ST.S();
-  const ranking = ST.degreeRanking();
-  const weakest = ranking[ranking.length - 1];
-  const dueReview = COURSE_ORDER.find(d => { const c = s.course[d];
-    return c && (c.mastered || c.stage > 0) && c.lastTrained &&
-      (Date.now() - new Date(c.lastTrained)) > 2 * 864e5; });
-  const courseDegree = dueReview || COURSE_ORDER.find(d => !courseState(d).mastered) || 1;
-  const courseStage = Math.max(1, Math.min(5, courseState(courseDegree).stage || 1));
-  const path = (s.profile && pathById(s.profile.goal)) || PATHS[0];
-  const steps = [
-    { ico:'♫', title: dueReview
-        ? `Revisão espaçada: grau ${T.degreeInfo(dueReview).roman}`
-        : `Curso dos graus: ${T.degreeInfo(courseDegree).roman} · fase ${courseStage}`,
-      desc:'O núcleo do método funcional. 10 perguntas com critério.',
-      mins: 4, go: () => go('curso-treino', { degree: courseDegree, stage: courseStage }) },
-    { ico:'✎', title:'Ditado melódico cantado',
-      desc:'Ouvir, guardar e produzir: 3 frases cantadas de volta.',
-      mins: 3, go: () => go('ditado') },
-    { ico:'◎', title:`Ouvido Absoluto Artificial · nível ${s.absolute.level}`,
-      desc:'Memória de altura sem referência. 12 notas, sem colar em intervalo.',
-      mins: 2, go: () => go('absoluto') },
-    { ico:path.ico, title:`${path.name}: reconhecimento no estilo`,
-      desc:'Aplicar tudo no repertório que tu quer tocar.',
-      mins: 3, go: () => go('exercicio', { type:'path', pathId: path.id }) },
-  ];
-  const doneKey = 'harmonic-daily-' + new Date().toISOString().slice(0,10);
+  const nivel = PR.nivelDificuldade(s);
+  const plano = PR.planoDoDia(s, { cursos: CU.CURSOS, musicas: MU.MUSICAS });
+  const totalMin = plano.reduce((a, b) => a + (b.minutos || 0), 0);
+  const icones = { revisao:'↻', confusao:'◎', aula:'≡', musica:'♪', adaptativo:'◉', 'escuta-guiada':'♫' };
+  const doneKey = 'harmonic-daily-' + new Date().toLocaleDateString('en-CA');
   let done = [];
   try { done = JSON.parse(sessionStorage.getItem(doneKey) || '[]'); } catch (_) {}
-  app.innerHTML = `<div class="view">${header('treino do dia')}
+  app.innerHTML = `<div class="view">${header('plano de hoje')}
     <section class="hero">
-      <h1>Treino do dia<br><span class="orange">~12 minutos</span></h1>
-      <p>Montado do teu perfil: ${s.profile
-        ? `nível ${esc(s.profile.level)}, ponto fraco ${weakest ? 'grau ' + T.degreeInfo(weakest.n).roman : 'em calibração'}`
-        : 'sem perfil ainda — faz o teste de nível pra personalizar de verdade'}.
-      Curto, misturado e com feedback: é assim que a pesquisa diz que fixa.</p>
+      <h1>Plano de hoje<br><span class="orange">~${totalMin} minutos</span></h1>
+      <p>Professor nível ${nivel.nivel}/5 — ${esc(nivel.justificativa)}
+      A ordem importa: revisar antes de esquecer, separar a confusão, aprender o novo e aplicar em música.</p>
       <div class="wave" aria-hidden="true">${waveBars()}</div>
     </section>
     <div class="grid" style="margin-top:18px">
-      ${steps.map((st, i) => `<div class="menu-item" style="--accent:${done.includes(i) ? '#34d399' : '#ff7a1a'}">
-        <div class="ico">${done.includes(i) ? '✓' : st.ico}</div>
-        <div style="flex:1"><h3>${i+1}. ${st.title} <span class="tiny">· ~${st.mins} min</span></h3>
-        <p>${st.desc}</p></div>
+      ${plano.map((b, i) => `<div class="menu-item" style="--accent:${done.includes(i) ? '#34d399' : '#ff7a1a'}">
+        <div class="ico">${done.includes(i) ? '✓' : (icones[b.tipo] || '♫')}</div>
+        <div style="flex:1"><h3>${i+1}. ${esc(b.titulo)} <span class="tiny">· ~${b.minutos} min</span></h3>
+        <p>${esc(b.desc)}</p></div>
         <button class="btn ${done.includes(i) ? 'ghost' : 'primary'} small-btn" data-daily="${i}">
           ${done.includes(i) ? 'Refazer' : 'Começar'}</button>
       </div>`).join('')}
     </div>
-    ${done.length >= steps.length
+    ${done.length >= plano.length
       ? `<div class="card center" style="margin-top:16px;border-color:rgba(52,211,153,.5)">
-          <h3>Dia fechado. ★</h3>
-          <p class="small" style="margin-top:6px">Dorme bem: a consolidação acontece no sono.
+          <h3>Dia fechado.</h3>
+          <p class="small" style="margin-top:6px">A consolidação acontece no descanso.
           Amanhã o plano se remonta com teus dados novos.</p></div>`
-      : `<p class="tiny center" style="margin-top:16px">Marca cada passo ao voltar aqui —
-        o progresso do dia fica salvo nesta sessão.</p>`}
-    <button class="btn ghost block" id="daily-stats" style="margin-top:16px">↗ Ver minhas estatísticas</button>
+      : `<p class="tiny center" style="margin-top:16px">Um bloco de cada vez. Voltar aqui marca o passo feito.</p>`}
+    <button class="btn ghost block" id="daily-stats" style="margin-top:16px">↗ Ver minha evolução</button>
   </div>`;
   bindHeader();
   app.querySelectorAll('[data-daily]').forEach(b => b.onclick = () => {
@@ -3538,9 +3710,9 @@ function viewDaily() {
       done.push(i);
       try { sessionStorage.setItem(doneKey, JSON.stringify(done)); } catch (_) {}
     }
-    steps[i].go();
+    go(plano[i].rota.name, plano[i].rota.params);
   });
-  document.getElementById('daily-stats').onclick = () => go('estatisticas');
+  document.getElementById('daily-stats').onclick = () => go('progresso');
 }
 
 // ---------- ESTATÍSTICAS ----------

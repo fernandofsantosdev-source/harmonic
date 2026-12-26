@@ -116,3 +116,25 @@ node tests/theory.test.mjs
 - Amostras reais de piano/violão como alternativa à síntese.
 
 Feito por Fernando Fernandes Santos.
+
+## Evolução pós-2.0
+
+- **Áudio**: condução de vozes suave automática nas progressões (Viterbi em
+  `theory.js`: notas comuns paradas, baixo na fundamental com movimento curto),
+  volume equilibrado entre timbres e por nº de notas, `stopAll` com fade de
+  ~80 ms (sem clique), MediaSession na imersão/ensaio quando a plataforma permite.
+  Onde a inversão é o conteúdo (reconhecimento de inversões, exemplos com
+  voicing explícita), a condução é desligada de propósito.
+- **Professor adaptativo** (`js/professor.js`, namespace `PR` no bundle):
+  plano do dia (revisão espaçada → confusão principal → próxima aula → música →
+  adaptativo), explicação por outro ângulo após 2 erros seguidos (baixo, nota
+  comum, sensação, comparação A/B), nível de dificuldade 1–5 com parâmetros
+  progressivos, evolução por grau a partir do log real de respostas.
+- **Ensaio e progressões** (`js/ensaio.js`, namespace `EN`): preparação pra
+  ensaio/culto por tonalidade (roteiro assembleiano, subida de meio tom,
+  tirar música de ouvido em 5 passos) e biblioteca de 24 progressões nomeadas
+  pra ouvir, nomear e revelar.
+- **Acabamento**: contraste WCAG nos textos e botões primários, foco visível,
+  alvos ≥44 px, `prefers-reduced-motion`, celular ≤380 px sem corte, skip link,
+  `aria-current` nas abas, migração de estado robusta com log de evolução
+  (data local, capado) e service worker v13 offline com todos os módulos.

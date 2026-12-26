@@ -1,9 +1,16 @@
 // HARMONIC — motor de áudio (Web Audio, síntese real nota a nota, offline)
-import { midiFreq } from './theory.js';
+import { midiFreq, voiceLeadSequence } from './theory.js';
 
 let ctx = null, master = null, wet = null, comp = null;
 let volume = 0.8;
-const active = new Set(); // fontes tocando (p/ stopAll)
+const activeVoices = new Set(); // vozes tocando/agendadas (p/ stopAll com fade)
+
+// Trim por timbre: iguala o volume percebido entre instrumentos.
+// (piano tem pico alto e decai; pad/organ/strings sustentam — por isso o
+// pico deles fica abaixo do piano, mas o nível sustentado se aproxima.)
+const INSTRUMENT_TRIM = {
+  piano: 1.0, guitar: 1.55, organ: 0.52, strings: 2.3, pad: 1.7, bass: 0.8,
+};
 
 export function ensureCtx() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return ctx; }
@@ -48,24 +55,51 @@ export function fadeMasterTo(v, seconds) {
 }
 export function restoreMaster() { if (master) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.1); }
 
-function track(src) {
-  active.add(src);
-  src.onended = () => active.delete(src);
-  return src;
+// Registra uma voz (gain de saída + fontes + gains de modulação, ex. Leslie)
+// p/ o stopAll conseguir fazer fade em vez de cortar seco.
+function registerVoice(out, sources, modGains = []) {
+  const voice = { out, sources, modGains, fading: false, remaining: sources.length };
+  for (const s of sources) {
+    s.onended = () => { if (--voice.remaining <= 0) activeVoices.delete(voice); };
+  }
+  activeVoices.add(voice);
+  return voice;
 }
-export function stopAll() {
-  for (const s of [...active]) { try { s.stop(); } catch (_) {} }
-  active.clear();
+
+/** Para tudo com fade-out rápido (padrão 80ms) — sem clique de corte seco. */
+export function stopAll(fadeSeconds = 0.08) {
   if (seqTimer) { clearTimeout(seqTimer); seqTimer = null; }
   seqToken++;
+  if (!ctx) { activeVoices.clear(); return; }
+  const fade = Math.min(0.2, Math.max(0.03, fadeSeconds));
+  const t = ctx.currentTime;
+  for (const v of [...activeVoices]) {
+    if (v.fading) continue;
+    v.fading = true;
+    try {
+      // cancela o envelope futuro e decai a partir do valor atual;
+      // voz ainda não iniciada está em 0.0001 (gain inicial), então não vaza
+      v.out.gain.cancelScheduledValues(t);
+      v.out.gain.setTargetAtTime(0.0001, t, fade / 3.5);
+      // Leslie/modulação somada ao gain também precisa zerar, senão sobra tremolo
+      for (const mg of v.modGains) {
+        mg.gain.cancelScheduledValues(t);
+        mg.gain.setTargetAtTime(0, t, fade / 3.5);
+      }
+    } catch (_) {}
+    for (const s of v.sources) { try { s.stop(t + fade + 0.03); } catch (_) {} }
+    setTimeout(() => activeVoices.delete(v), (fade + 0.3) * 1000);
+  }
 }
 
 // Uma nota sintetizada conforme o timbre. when/dur em segundos (tempo do ctx).
 function note(midi, when, dur, instrument, gainScale = 1, cents = 0) {
   const f = midiFreq(midi) * Math.pow(2, cents / 1200);
+  gainScale *= INSTRUMENT_TRIM[instrument] ?? 1;
   const out = ctx.createGain();
+  out.gain.value = 0.0001; // silêncio até o envelope começar (stopAll não vaza)
   out.connect(master); out.connect(wet);
-  const oscs = [];
+  const oscs = [], modSources = [], modGains = [];
   const mk = (type, freq, g) => {
     const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq;
     const og = ctx.createGain(); og.gain.value = g;
@@ -81,7 +115,7 @@ function note(midi, when, dur, instrument, gainScale = 1, cents = 0) {
   switch (instrument) {
     case 'piano': {
       mk('triangle', f, 0.9); mk('sine', f * 2, 0.35); mk('sine', f * 3, 0.12); mk('sine', f * 4, 0.05);
-      env(0.32, 0.005, 0.05, 0.25); break;
+      env(0.32, 0.012, 0.05, 0.25); break;
     }
     case 'pad': {
       const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 1400; flt.Q.value = 0.4;
@@ -101,7 +135,8 @@ function note(midi, when, dur, instrument, gainScale = 1, cents = 0) {
       const leslie = ctx.createOscillator(); leslie.frequency.value = 5.8;
       const leslieG = ctx.createGain(); leslieG.gain.value = 0.045;
       leslie.connect(leslieG); leslieG.connect(out.gain);
-      track(leslie); leslie.start(when); leslie.stop(when + dur + 0.1);
+      modSources.push(leslie); modGains.push(leslieG);
+      leslie.start(when); leslie.stop(when + dur + 0.1);
       env(0.26, 0.03, 0.24, 0.12); break;
     }
     case 'strings': {
@@ -109,7 +144,7 @@ function note(midi, when, dur, instrument, gainScale = 1, cents = 0) {
       flt.connect(out);
       const lfo = ctx.createOscillator(); lfo.frequency.value = 5.2;
       const lfoG = ctx.createGain(); lfoG.gain.value = 4; // cents de vibrato
-      lfo.connect(lfoG); track(lfo);
+      lfo.connect(lfoG); modSources.push(lfo);
       for (const det of [-5, 4]) {
         const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
         lfoG.connect(o.detune);
@@ -129,18 +164,19 @@ function note(midi, when, dur, instrument, gainScale = 1, cents = 0) {
         const og = ctx.createGain(); og.gain.value = g;
         o.connect(og); og.connect(flt); oscs.push(o);
       }
-      env(0.42, 0.004, 0.03, 0.2); break;
+      env(0.42, 0.010, 0.03, 0.2); break;
     }
     case 'bass': {
       mk('sine', f, 1.0); mk('triangle', f * 2, 0.25);
-      env(0.5, 0.01, 0.30, 0.15); break;
+      env(0.5, 0.015, 0.30, 0.15); break;
     }
     default: { // piano
       mk('triangle', f, 0.9); mk('sine', f * 2, 0.3);
-      env(0.32, 0.005, 0.05, 0.25);
+      env(0.32, 0.012, 0.05, 0.25);
     }
   }
-  for (const o of oscs) { track(o); o.start(when); o.stop(when + dur + 0.15); }
+  registerVoice(out, [...oscs, ...modSources], modGains);
+  for (const o of oscs) { o.start(when); o.stop(when + dur + 0.15); }
 }
 
 export const INSTRUMENTS = [
@@ -152,7 +188,12 @@ export const INSTRUMENTS = [
   { id:'band',    name:'Banda completa' },
 ];
 
-/** Toca um acorde (objeto de theory.chordFor/rawChord). */
+/**
+ * Toca um acorde (objeto de theory.chordFor/rawChord/minorChord).
+ * opts: { when, dur, instrument, bass, gain }.
+ * Ganho normalizado pelo nº de notas (potência constante): acorde de 4 notas
+ * não estoura nem some em relação à tríade; o baixo mantém nível próprio.
+ */
 export function playChord(chord, opts = {}) {
   ensureCtx();
   const when = opts.when ?? ctx.currentTime + 0.03;
@@ -161,14 +202,17 @@ export function playChord(chord, opts = {}) {
   const withBass = opts.bass !== false;
   const strum = instrument === 'guitar' ? 0.045 : instrument === 'piano' ? 0.012 : 0;
   const notes = [...chord.notes].sort((a, b) => a - b);
+  const userGain = opts.gain ?? 1;
+  const countGain = Math.min(1.15, Math.max(0.72, Math.sqrt(3 / Math.max(1, notes.length))));
+  const g = userGain * countGain;
   if (instrument === 'band') {
-    notes.forEach((n, i) => note(n, when + i * 0.012, dur, 'piano', 0.85));
-    notes.forEach(n => note(n, when, dur, 'pad', 0.45));
-    if (withBass) note(chord.bass, when, dur, 'bass', 1);
+    notes.forEach((n, i) => note(n, when + i * 0.012, dur, 'piano', 0.75 * g));
+    notes.forEach(n => note(n, when, dur, 'pad', 0.35 * g));
+    if (withBass) note(chord.bass, when, dur, 'bass', 0.9 * userGain);
   } else {
-    notes.forEach((n, i) => note(n, when + i * strum, dur, instrument, 1));
+    notes.forEach((n, i) => note(n, when + i * strum, dur, instrument, g));
     if (withBass) note(chord.bass, when, dur, instrument === 'pad' || instrument === 'organ' ? instrument : 'bass',
-      instrument === 'pad' || instrument === 'organ' ? 0.8 : 0.9);
+      (instrument === 'pad' || instrument === 'organ' ? 1.0 : 0.9) * userGain);
   }
   return when + dur;
 }
@@ -184,24 +228,34 @@ let seqTimer = null, seqToken = 0;
 
 /**
  * Toca uma sequência de acordes. opts: { bpm, beatsPerChord, instrument, bass,
- * seventh..., onChord(index, chord), gapBeats }
- * Retorna { promise, cancel } — promise resolve true se tocou até o fim.
+ * gain, onChord(index, chord), voiceLead, voiceLeadOpts }
+ * Condução de vozes automática (theory.voiceLeadSequence): vozes superiores
+ * se movem o mínimo, notas comuns paradas, baixo na fundamental em registro
+ * grave. Desligue com voiceLead:false onde a posição/inversão exata é o
+ * conteúdo do exercício (ex.: reconhecer inversões). Sequências de nota única
+ * (melodia) nunca são conduzidas. onChord recebe o acorde como tocado.
+ * Retorna { promise, cancel, totalSeconds, chords } — promise resolve true
+ * se tocou até o fim; chords é a sequência efetivamente tocada.
  */
 export function playSequence(chords, opts = {}) {
   ensureCtx();
   const token = ++seqToken;
+  const seq = (opts.voiceLead === false || chords.length < 2 ||
+      chords.some(c => !c || !Array.isArray(c.notes) || c.notes.length < 2))
+    ? chords
+    : voiceLeadSequence(chords, opts.voiceLeadOpts);
   const bpm = opts.bpm || 72;
   const beat = 60 / bpm;
   const beats = opts.beatsPerChord || 4;
   const chordDur = beat * beats;
   const start = ctx.currentTime + 0.06;
-  chords.forEach((ch, i) => {
+  seq.forEach((ch, i) => {
     playChord(ch, { when: start + i * chordDur, dur: chordDur * 1.02,
-      instrument: opts.instrument, bass: opts.bass });
+      instrument: opts.instrument, bass: opts.bass, gain: opts.gain });
   });
   // callbacks visuais alinhados ao relógio de áudio
   if (opts.onChord) {
-    chords.forEach((ch, i) => {
+    seq.forEach((ch, i) => {
       const ms = (start + i * chordDur - ctx.currentTime) * 1000;
       setTimeout(() => { if (token === seqToken) opts.onChord(i, ch); }, Math.max(0, ms));
     });
@@ -209,11 +263,12 @@ export function playSequence(chords, opts = {}) {
   let resolveFn;
   const promise = new Promise(r => { resolveFn = r; });
   seqTimer = setTimeout(() => { if (token === seqToken) resolveFn(true); },
-    (start + chords.length * chordDur - ctx.currentTime) * 1000 + 60);
+    (start + seq.length * chordDur - ctx.currentTime) * 1000 + 60);
   return {
     promise,
     cancel() { if (token === seqToken) { stopAll(); resolveFn(false); } },
-    totalSeconds: chords.length * chordDur,
+    totalSeconds: seq.length * chordDur,
+    chords: seq,
   };
 }
 
@@ -235,11 +290,66 @@ export function playNoiseBand(freq, dur = 2.4) {
   const peak = ctx.createBiquadFilter();
   peak.type = 'peaking'; peak.frequency.value = freq; peak.Q.value = 1.1; peak.gain.value = 14;
   const g = ctx.createGain();
+  g.gain.value = 0.0001;
   const t = ctx.currentTime + 0.03;
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(0.16 * volume + 0.02, t + 0.12);
   g.gain.setValueAtTime(0.16 * volume + 0.02, t + dur - 0.25);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(peak); peak.connect(g); g.connect(comp);
-  track(src); src.start(t); src.stop(t + dur + 0.1);
+  registerVoice(g, [src]);
+  src.start(t); src.stop(t + dur + 0.1);
+}
+
+// ---------- MEDIA SESSION (tela de bloqueio / notificação de mídia) ----------
+// Tudo protegido: sem navigator.mediaSession (Node/jsdom/navegador antigo)
+// as funções viram no-op e retornam false, sem lançar.
+const mediaSession = () => {
+  try {
+    return (typeof navigator !== 'undefined' && 'mediaSession' in navigator)
+      ? navigator.mediaSession : null;
+  } catch (_) { return null; }
+};
+
+/**
+ * Define o "tocando agora". setNowPlaying({ title, artist, album, artwork })
+ * ou setNowPlaying(null) p/ limpar. Retorna true se aplicou.
+ */
+export function setNowPlaying(info) {
+  const ms = mediaSession();
+  if (!ms) return false;
+  try {
+    if (info == null) { ms.metadata = null; return true; }
+    if (typeof MediaMetadata === 'undefined') return false;
+    ms.metadata = new MediaMetadata({
+      title: info.title || 'HARMONIC',
+      artist: info.artist || 'HARMONIC',
+      album: info.album || 'HARMONIC — percepção harmônica',
+      ...(info.artwork ? { artwork: info.artwork } : {}),
+    });
+    return true;
+  } catch (_) { return false; }
+}
+
+/** setPlaybackState('playing' | 'paused' | 'none'). Retorna true se aplicou. */
+export function setPlaybackState(state) {
+  const ms = mediaSession();
+  if (!ms || !['playing', 'paused', 'none'].includes(state)) return false;
+  try { ms.playbackState = state; return true; } catch (_) { return false; }
+}
+
+/**
+ * Handlers dos botões de mídia do sistema: setMediaHandlers({ play, pause,
+ * stop, previoustrack, nexttrack }). Callback ausente/null remove o handler.
+ * Ações não suportadas pelo navegador são ignoradas. Retorna true se há
+ * MediaSession (mesmo que alguma ação individual falhe).
+ */
+export function setMediaHandlers(handlers = {}) {
+  const ms = mediaSession();
+  if (!ms) return false;
+  for (const action of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack']) {
+    if (!(action in handlers)) continue;
+    try { ms.setActionHandler(action, handlers[action] || null); } catch (_) {}
+  }
+  return true;
 }

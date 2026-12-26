@@ -229,3 +229,185 @@ export const MINOR_PROGRESSIONS = [
   { name:'i – VI – iv – V', degrees:[1,6,4,5], ctx:'Balada menor: eleva no VI, escurece no iv, resolve.' },
   { name:'i – III – VII – VI', degrees:[1,3,7,6], ctx:'Respiro na relativa maior antes de voltar pro escuro.' },
 ];
+
+// ---------- CONDUÇÃO DE VOZES (voice leading) ----------
+// Reposiciona as vozes superiores por oitavas (classes de altura preservadas,
+// nº de vozes preservado) minimizando o movimento total da sequência inteira
+// (programação dinâmica/Viterbi sobre os voicings candidatos de cada acorde).
+// Notas comuns ficam paradas naturalmente (custo 0). Baixo sempre na
+// fundamental, oitava escolhida p/ movimento curto (grau/quinta) em registro grave.
+export const VOICE_LEAD_DEFAULTS = {
+  low: 55,        // Sol3: piso das vozes superiores
+  high: 79,       // Sol5: teto das vozes superiores
+  bassLow: 36,    // Dó2
+  bassHigh: 55,   // Sol3
+  center: 65,     // centro de registro preferido das vozes superiores
+};
+
+const pcOf = m => ((m % 12) + 12) % 12;
+const notesOf = x => (Array.isArray(x) ? x : x.notes);
+
+/**
+ * Custo de movimento entre dois conjuntos de notas (semitons somados,
+ * pareamento ótimo sem cruzamento; voz sem par custa 6).
+ * Aceita arrays de MIDI ou objetos-acorde. 0 = vozes paradas.
+ */
+export function voiceMovementCost(a, b) {
+  const A = [...notesOf(a)].sort((x, y) => x - y);
+  const B = [...notesOf(b)].sort((x, y) => x - y);
+  const UNMATCHED = 6;
+  // DP sobre as listas ordenadas (pareamento sem cruzamento é ótimo na reta)
+  let prev = Array.from({ length: B.length + 1 }, (_, j) => j * UNMATCHED);
+  for (let i = 1; i <= A.length; i++) {
+    const cur = [i * UNMATCHED];
+    for (let j = 1; j <= B.length; j++) {
+      cur[j] = Math.min(
+        prev[j - 1] + Math.abs(A[i - 1] - B[j - 1]), // pareia A[i-1]–B[j-1]
+        prev[j] + UNMATCHED,                          // A[i-1] sem par
+        cur[j - 1] + UNMATCHED,                       // B[j-1] sem par
+      );
+    }
+    prev = cur;
+  }
+  return prev[B.length];
+}
+
+/** Movimento total de uma sequência (vozes superiores + baixo, se houver). */
+export function sequenceMovementCost(chords, { includeBass = true } = {}) {
+  let total = 0;
+  for (let i = 1; i < chords.length; i++) {
+    total += voiceMovementCost(chords[i - 1].notes, chords[i].notes);
+    if (includeBass && chords[i - 1].bass != null && chords[i].bass != null) {
+      total += Math.abs(chords[i].bass - chords[i - 1].bass);
+    }
+  }
+  return total;
+}
+
+// Todos os voicings (ordenados, sem duplicar) das classes de altura do acorde
+// dentro de [low, high], cada um com seu custo intrínseco de registro/forma.
+function voicingCandidates(chord, o) {
+  const perNote = chord.notes.map(n => {
+    const opts = [];
+    for (let m = n; m <= o.high; m += 12) if (m >= o.low) opts.push(m);
+    for (let m = n - 12; m >= o.low; m -= 12) if (m <= o.high) opts.push(m);
+    return opts.length ? opts : [Math.min(o.high, Math.max(o.low, n))];
+  });
+  const seen = new Map();
+  const combo = new Array(perNote.length);
+  const walk = i => {
+    if (i === perNote.length) {
+      const notes = [...combo].sort((x, y) => x - y);
+      const key = notes.join(',');
+      if (seen.has(key)) return;
+      const mean = notes.reduce((s, n) => s + n, 0) / notes.length;
+      let cost = Math.abs(mean - o.center) * 0.6;
+      for (let k = 1; k < notes.length; k++) {
+        const gap = notes[k] - notes[k - 1];
+        if (gap === 0) cost += 3;                    // uníssono: voz desperdiçada
+        else if (gap > 12) cost += (gap - 12) * 0.8; // buraco no meio do acorde
+        else if (gap < 2 && notes[k - 1] < 60) cost += 1.5; // 2ª menor grave = lama
+      }
+      seen.set(key, { notes, cost });
+      return;
+    }
+    for (const m of perNote[i]) { combo[i] = m; walk(i + 1); }
+  };
+  walk(0);
+  // ordem determinística p/ desempate estável
+  return [...seen.values()].sort((a, b) =>
+    a.cost - b.cost || a.notes.join(',').localeCompare(b.notes.join(',')));
+}
+
+function chooseBass(rootPc, prevBass, originalBass, lowestUpper, o) {
+  let best = null, bestCost = Infinity;
+  for (let m = o.bassLow; m <= o.bassHigh; m++) {
+    if (pcOf(m) !== rootPc) continue;
+    let cost;
+    if (prevBass == null) {
+      // primeiro acorde: perto do baixo original, com leve preferência pelo miolo grave
+      cost = Math.abs(m - (originalBass ?? 46)) + Math.abs(m - 46) * 0.3;
+    } else {
+      // movimento curto manda (grau conjunto/quinta vencem salto); miolo desempata
+      cost = Math.abs(m - prevBass) + Math.abs(m - 46) * 0.35;
+    }
+    if (lowestUpper != null && m > lowestUpper - 4) cost += (m - (lowestUpper - 4)) * 2;
+    if (lowestUpper != null && m >= lowestUpper) cost += 100; // baixo nunca invade as vozes
+    if (cost < bestCost - 1e-9) { bestCost = cost; best = m; }
+  }
+  return best;
+}
+
+/**
+ * Conduz uma sequência de acordes ({ notes, root?, bass?, ... }) com vozes suaves.
+ * - Preserva todos os campos do acorde (degree/roman/quality/fn/root...) e as
+ *   classes de altura/nº de vozes; só muda oitavas de notes e a oitava do bass.
+ * - root ausente é inferido como bass + 12 (convenção chordFor/rawChord) ou,
+ *   sem bass, a nota mais grave; o baixo sai sempre na fundamental.
+ * - Acordes de 0–1 nota (melodia nota a nota) passam intactos e não ancoram
+ *   a condução do acorde seguinte.
+ * - Não muta a entrada. Determinístico.
+ * opts: { low, high, bassLow, bassHigh, center } (ver VOICE_LEAD_DEFAULTS).
+ */
+export function voiceLeadSequence(chords, opts = {}) {
+  const o = { ...VOICE_LEAD_DEFAULTS, ...opts };
+  const leadable = chords.map(c => c && Array.isArray(c.notes) && c.notes.length >= 2);
+  const candLists = chords.map((c, i) => (leadable[i] ? voicingCandidates(c, o) : null));
+
+  // Viterbi: custo = forma/registro de cada voicing + movimento entre vizinhos.
+  // Âncora inicial leve na posição original p/ não trocar de registro à toa.
+  const dp = [], back = [];
+  chords.forEach((c, i) => {
+    if (!leadable[i]) { dp.push(null); back.push(null); return; }
+    const prevIdx = (() => { for (let j = i - 1; j >= 0; j--) if (leadable[j]) return j; return -1; })();
+    dp.push(candLists[i].map(cand => {
+      if (prevIdx === -1) return cand.cost + voiceMovementCost(c.notes, cand.notes) * 0.25;
+      return Infinity;
+    }));
+    back.push(candLists[i].map(() => -1));
+    if (prevIdx !== -1) {
+      candLists[i].forEach((cand, ci) => {
+        candLists[prevIdx].forEach((prevCand, pi) => {
+          const total = dp[prevIdx][pi] + cand.cost +
+            voiceMovementCost(prevCand.notes, cand.notes);
+          if (total < dp[i][ci] - 1e-9) { dp[i][ci] = total; back[i][ci] = pi; }
+        });
+      });
+    }
+  });
+  const chosen = new Array(chords.length).fill(null);
+  let lastIdx = -1;
+  for (let j = chords.length - 1; j >= 0; j--) if (leadable[j]) { lastIdx = j; break; }
+  if (lastIdx !== -1) {
+    let ci = 0;
+    dp[lastIdx].forEach((v, k) => { if (v < dp[lastIdx][ci] - 1e-9) ci = k; });
+    for (let i = lastIdx; i >= 0;) {
+      if (!leadable[i]) { i--; continue; }
+      chosen[i] = candLists[i][ci].notes;
+      ci = back[i][ci];
+      i--;
+      while (i >= 0 && !leadable[i]) i--;
+      if (ci === -1) break;
+    }
+  }
+
+  let prevBass = null;
+  return chords.map((c, i) => {
+    if (!leadable[i]) return { ...c, notes: [...(c?.notes ?? [])] };
+    const root = c.root ?? (c.bass != null ? c.bass + 12 : Math.min(...c.notes));
+    const notes = chosen[i];
+    const bass = chooseBass(pcOf(root), prevBass, c.bass, notes[0], o);
+    prevBass = bass;
+    return { ...c, root, bass, notes: [...notes] };
+  });
+}
+
+/**
+ * Progressão de graus já conduzida: progressionChords(key, [1,5,6,4], { seventh })
+ * opts: { seventh, quality, open } p/ chordFor + opções de voiceLeadSequence.
+ */
+export function progressionChords(key, degrees, opts = {}) {
+  const { seventh, quality, open, ...leadOpts } = opts;
+  const chords = degrees.map(d => chordFor(key, d, { seventh, quality, open }));
+  return voiceLeadSequence(chords, leadOpts);
+}
