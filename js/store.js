@@ -25,7 +25,8 @@ const defaultState = () => ({
   profile: null,           // diagnóstico do ouvido {date, level, overall, skills, degrees, goal}
   course: {},              // grau: {stage, best:{fase:acertos}, mastered}
   aulas: {},               // cursos didáticos: aulaId -> {done:true, date}
-  musicas: {},             // biblioteca: musicaId -> {jogadas, melhor, total}
+  musicas: {},             // biblioteca: musicaId -> {jogadas, melhor, total, melhorReal}
+  youtubeLinks: {},        // musicaId -> videoId colado pelo aluno
   custom: [],              // progressões criadas {name, degrees, keyId}
   favorites: [],           // ids de progressões favoritas
   respostasLog: [],        // evolução: [{d:'YYYY-MM-DD', grau:1..7, ok:boolean}]
@@ -171,7 +172,18 @@ function sanitizeMusicas(v) {
   for (const [k, val] of Object.entries(v)) {
     if (DANGEROUS.has(k) || !isObj(val)) continue;
     out[k] = { ...val, jogadas: numMin(val.jogadas),
-               melhor: numMin(val.melhor), total: numMin(val.total) };
+               melhor: numMin(val.melhor), total: numMin(val.total),
+               melhorReal: numMin(val.melhorReal) };
+  }
+  return out;
+}
+
+function sanitizeYoutubeLinks(v) {
+  const out = {};
+  if (!isObj(v)) return out;
+  for (const [k, val] of Object.entries(v)) {
+    if (DANGEROUS.has(k)) continue;
+    if (typeof val === 'string' && /^[A-Za-z0-9_-]{11}$/.test(val)) out[k] = val;
   }
   return out;
 }
@@ -221,6 +233,7 @@ function sanitizeState(parsed) {
     course: sanitizeCourse(merged.course),
     aulas: sanitizeAulas(merged.aulas),
     musicas: sanitizeMusicas(merged.musicas),
+    youtubeLinks: sanitizeYoutubeLinks(merged.youtubeLinks),
     custom: (Array.isArray(merged.custom) ? merged.custom : [])
       .filter(c => isObj(c) && Array.isArray(c.degrees))
       .map(c => ({ ...c, name: str(c.name, 'Progressão'),
@@ -357,6 +370,25 @@ export function registrarMusica(musicaId, acertos, total) {
   const m = { ...prev, jogadas: numMin(prev.jogadas) + 1,
               melhor: Math.max(numMin(prev.melhor), numMin(acertos)),
               total: numMin(total) };
+  musicas[musicaId] = m;
+  save();
+  return m;
+}
+// Música real: link do YouTube colado pelo aluno + melhor placar ao vivo
+export function salvarYoutubeLink(musicaId, videoId) {
+  const links = ensureObj('youtubeLinks');
+  if (videoId) links[musicaId] = videoId; else delete links[musicaId];
+  save();
+}
+export function youtubeLink(musicaId) {
+  return (isObj(state.youtubeLinks) && typeof state.youtubeLinks[musicaId] === 'string')
+    ? state.youtubeLinks[musicaId] : null;
+}
+export function registrarMusicaReal(musicaId, acertos) {
+  const musicas = ensureObj('musicas');
+  const prev = isObj(musicas[musicaId]) ? musicas[musicaId] : {};
+  const m = { ...prev, jogadasReal: numMin(prev.jogadasReal) + 1,
+              melhorReal: Math.max(numMin(prev.melhorReal), numMin(acertos)) };
   musicas[musicaId] = m;
   save();
   return m;

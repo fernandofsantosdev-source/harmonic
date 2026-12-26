@@ -2,7 +2,7 @@
 // Navegação: network-first (HTML fresco quando há rede, cache quando não há).
 // Assets: stale-while-revalidate (serve do cache na hora, revalida atrás).
 // Ao mudar qualquer asset, sobe a versão do CACHE: o activate apaga os antigos.
-const CACHE = 'harmonic-v13';
+const CACHE = 'harmonic-v14';
 // Núcleo: precache atômico — se um destes faltar, a instalação falha de propósito.
 const ASSETS = ['./', 'index.html', 'css/app.css',
   'js/app.js', 'js/theory.js', 'js/audio.js', 'js/store.js', 'js/paths.js',
@@ -10,7 +10,7 @@ const ASSETS = ['./', 'index.html', 'css/app.css',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 // Extras: precache individual tolerante — se ainda não existirem no deploy,
 // o SW instala mesmo assim e eles entram no cache no primeiro uso (SWR).
-const ASSETS_EXTRAS = ['js/professor.js', 'js/ensaio.js'];
+const ASSETS_EXTRAS = ['js/professor.js', 'js/ensaio.js', 'js/musica-real.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {

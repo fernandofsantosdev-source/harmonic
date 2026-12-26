@@ -8,6 +8,7 @@ import * as CU from './cursos.js';
 import * as MU from './musicas.js';
 import * as PR from './professor.js';
 import * as EN from './ensaio.js';
+import * as MR from './musica-real.js';
 
 const app = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -883,11 +884,11 @@ function viewMusicas() {
   let busca = '';
   app.innerHTML = `<div class="view">${header('biblioteca de músicas')}
     <h1>Músicas reais: quais são os graus?</h1>
-    <p style="margin:8px 0 6px">Escolhe uma música conhecida, ouve a progressão principal
-    tocada no timbre do estilo — sem mostrar os graus — e responde acorde por acorde.
-    É o nível 8 do caminho: música de verdade, ouvido de verdade.</p>
-    <p class="tiny" style="margin-bottom:16px">${MU.MUSICAS.length} músicas · progressão principal
-    simplificada de cada uma (arranjo e versão podem variar) · só harmonia sintetizada, sem letra nem gravação.</p>
+    <p style="margin:8px 0 6px">Escolhe uma música, ouve a <strong>gravação de verdade</strong>
+    (YouTube ou áudio do teu aparelho) e vai falando os graus conforme o acorde troca —
+    eu digo na hora se tá certo ou errado. Sem gravação à mão, o modo “Só a harmonia” toca a progressão sintetizada.</p>
+    <p class="tiny" style="margin-bottom:16px">${MU.MUSICAS.length} músicas · referência é a progressão principal
+    simplificada de cada uma (arranjo ao vivo pode variar).</p>
     <input type="text" id="mus-busca" placeholder="Buscar música ou artista…" aria-label="Buscar música ou artista">
     <div class="row" style="margin-top:14px" id="mus-estilos">
       ${['Todos', ...MU.ESTILOS_MUSICAS].map(e =>
@@ -941,15 +942,239 @@ function viewMusicas() {
   };
   renderLista();
 }
+let ytApiPromise = null;
+function carregarYoutubeApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (ytApiPromise) return ytApiPromise;
+  ytApiPromise = new Promise((resolve, reject) => {
+    const antes = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { if (antes) antes(); resolve(window.YT); };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytApiPromise = null; reject(new Error('sem rede')); };
+    document.head.appendChild(s);
+    setTimeout(() => { if (!(window.YT && window.YT.Player)) { ytApiPromise = null; reject(new Error('timeout')); } }, 12000);
+  });
+  return ytApiPromise;
+}
 function viewMusicaJogo() {
   const musica = MU.musicaById(route.params.musicaId) || MU.MUSICAS[0];
   const romans = musica.menor ? T.MINOR_DEGREES.map(d => d.roman) : T.DEGREES.map(d => d.roman);
   const keyNome = musica.menor
     ? (T.MINOR_KEYS.find(k => k.id === musica.tonalidade) || {}).name
     : T.keyById(musica.tonalidade).name;
-  let pos = 0, acertos = 0, revelado = false;
+  const caminho = () => musica.graus.map(g => romans[g - 1]).join(' – ');
   sessionStart = Date.now();
-  const tocar = () => {
+  let fonte = 'real';           // 'real' (gravação) | 'harmonia' (sintetizado)
+  let modoResposta = 'grau';    // 'grau' | 'funcao'
+  let revelado = false;
+  const juiz = MR.criarJuiz(musica.graus, { menor: !!musica.menor });
+  let ytPlayer = null, arquivoUrl = null;
+  const trechoRef = musica.trecho || MU.trechoFor(musica.id);
+  const videoIdSalvo = () => ST.youtubeLink(musica.id) || MU.youtubeIdFor(musica.id);
+
+  app.innerHTML = `<div class="view">${header('músicas reais')}
+    <button class="btn ghost small-btn" id="mus-voltar">‹ Biblioteca</button>
+    <h1 style="margin-top:16px">${esc(musica.titulo)}</h1>
+    <p class="small">${esc(musica.artista)} · ${esc(musica.estilo)} · tonalidade típica ${esc(keyNome || musica.tonalidade)}
+      · dificuldade ${musica.dificuldade}</p>
+    <p style="margin-top:10px">Ouve a <strong>música de verdade</strong> e vai tocando no grau (ou na função)
+    conforme o acorde troca. Eu falo na hora se tá certo ou errado.</p>
+    <p class="tiny" style="margin-top:6px">Como funciona: o app <strong>sabe a progressão principal
+    esperada</strong> desta música (${musica.graus.length} acordes em ciclo, da biblioteca) e compara
+    com os graus que tu toca. Ele <strong>não analisa o áudio do vídeo</strong> em tempo real.
+    Arranjo ao vivo pode variar — o treino é reconhecer a função que está soando.</p>
+    <div class="row" style="margin-top:16px" role="tablist" aria-label="Fonte do áudio">
+      <button class="chip on" id="fonte-real">▶ Música real</button>
+      <button class="chip" id="fonte-harmonia">Só a harmonia</button>
+    </div>
+
+    <div class="card" id="painel-real" style="margin-top:14px">
+      <div id="yt-box" style="aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;display:grid;place-items:center">
+        <p class="small" id="yt-aviso" style="padding:18px;text-align:center"></p>
+      </div>
+      <div class="row" style="margin-top:12px;justify-content:center">
+        ${trechoRef ? `<button class="btn ghost small-btn" id="yt-trecho">↪ ${esc(trechoRef.rotulo || 'Trecho da progressão')}</button>` : ''}
+        <button class="btn ghost small-btn" id="yt-menos10">−10s</button>
+        <button class="btn primary small-btn" id="yt-playpause">▶ Tocar</button>
+        <button class="btn ghost small-btn" id="yt-mais10">+10s</button>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <a class="btn ghost small-btn" id="yt-buscar" target="_blank" rel="noopener"
+           href="${esc(MR.buscaYoutubeUrl(musica.titulo, musica.artista))}">Buscar no YouTube</a>
+        <label class="btn ghost small-btn" for="mus-arquivo">Áudio do meu aparelho</label>
+        <input type="file" id="mus-arquivo" accept="audio/*" style="display:none">
+      </div>
+      <audio id="mus-audio" controls style="width:100%;margin-top:12px;display:none"></audio>
+      <p class="tiny" style="margin-top:8px">Arquivo do aparelho toca aqui dentro, sem enviar pra lugar nenhum.</p>
+      <label class="field" for="yt-link">Colar link do YouTube desta música</label>
+      <div class="row">
+        <input type="url" id="yt-link" placeholder="https://youtube.com/watch?v=…" style="flex:1;min-width:180px">
+        <button class="btn ghost small-btn" id="yt-salvar">Usar este vídeo</button>
+      </div>
+    </div>
+
+    <div class="card" id="painel-harmonia" style="margin-top:14px;display:none">
+      <div class="center">
+        <button class="play-orb" id="mus-play" aria-label="Ouvir só a harmonia">▶</button>
+        <p class="tiny">progressão sintetizada no timbre do estilo · pode repetir</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <strong id="mus-placar" aria-live="polite">Placar: 0 certos · 0 erros · volta 1</strong>
+        <div class="row">
+          <button class="chip on" id="modo-grau">Responder graus</button>
+          <button class="chip" id="modo-funcao">Responder funções</button>
+        </div>
+      </div>
+      <div class="seq" id="mus-slots" style="margin-top:14px">
+        ${musica.graus.map((_, i) => `<div class="slot" data-slot="${i}">?<small>acorde ${i + 1}</small></div>`).join('')}
+      </div>
+      <div class="answers" id="mus-respostas"></div>
+      <div id="mus-feedback" aria-live="polite"></div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn ghost small-btn" id="mus-reiniciar">↻ Reiniciar tentativa</button>
+        <button class="btn ghost small-btn" id="mus-revelar">Revelar sequência</button>
+        <button class="btn primary small-btn" id="mus-proxima">Próxima música →</button>
+      </div>
+    </div>
+  </div>`;
+  bindHeader();
+  const $ = id => document.getElementById(id);
+
+  const renderRespostas = () => {
+    $('mus-respostas').innerHTML = modoResposta === 'grau'
+      ? romans.map((r, i) => `<button class="answer" data-resposta="${i + 1}">
+          <span class="big">${r}</span>
+          <span class="sub">${MR.FUNCOES[MR.funcaoDoGrau(i + 1, !!musica.menor)].nome}</span></button>`).join('')
+      : ['T', 'S', 'D'].map(f => `<button class="answer" data-resposta="${f}">
+          <span class="big">${f}</span>
+          <span class="sub">${MR.FUNCOES[f].nome} · ${MR.FUNCOES[f].sensacao}</span></button>`).join('');
+    app.querySelectorAll('#mus-respostas .answer').forEach(b =>
+      b.onclick = () => responder(modoResposta === 'grau' ? Number(b.dataset.resposta) : b.dataset.resposta, b));
+  };
+  const atualizarPlacar = () => {
+    $('mus-placar').textContent =
+      `Placar: ${juiz.acertos} certos · ${juiz.erros} erros · volta ${juiz.voltas + 1}`;
+    musica.graus.forEach((g, i) => {
+      const slot = app.querySelector(`[data-slot="${i}"]`);
+      if (revelado) { slot.innerHTML = `${romans[g - 1]}<small>${MR.funcaoDoGrau(g, !!musica.menor)}</small>`; return; }
+      const feito = i < juiz.pos || juiz.voltas > 0;
+      slot.innerHTML = feito ? `${romans[g - 1]}<small>✓</small>` : `?<small>acorde ${i + 1}</small>`;
+      slot.classList.toggle('filled', feito);
+      slot.style.borderColor = i === juiz.pos ? 'var(--orange)' : '';
+    });
+  };
+  const explicar = (esperado) => {
+    const info = musica.menor ? T.MINOR_DEGREES[esperado - 1] : T.degreeInfo(esperado);
+    const fn = MR.funcaoDoGrau(esperado, !!musica.menor);
+    return `${romans[esperado - 1]} (${info.name}, função ${MR.FUNCOES[fn].nome.toLowerCase()} — ${MR.FUNCOES[fn].sensacao}). ${info.feel}`;
+  };
+  const responder = (resposta, btn) => {
+    const r = juiz.responder(resposta, modoResposta);
+    if (r.tipo === 'repeticao') {
+      $('mus-feedback').innerHTML = `<div class="feedback"><strong>Esse ainda é o acorde anterior.</strong>
+        <p style="margin-top:6px">Espera a troca: o próximo da progressão é outro grau. Ouve o baixo mudar.</p></div>`;
+      return;
+    }
+    const hit = r.tipo === 'acerto';
+    buzz(hit);
+    if (btn) { btn.classList.add(hit ? 'correct' : 'wrong');
+      setTimeout(() => btn.classList.remove('correct', 'wrong'), 650); }
+    if (!musica.menor && modoResposta === 'grau')
+      ST.recordAnswer({ degree: r.esperado, answered: resposta, correct: hit, type: 'musicas-reais' });
+    $('mus-feedback').innerHTML = `<div class="feedback ${hit ? 'good' : 'bad'}">
+      <strong>${hit ? '✓ Certo.' : '✗ Errado.'}</strong>
+      <p style="margin-top:6px">${hit ? esc(explicar(r.esperado))
+        : `Era ${esc(explicar(r.esperado))}`}</p>
+      ${r.voltaCompleta ? `<p style="margin-top:6px"><strong>Volta completa do ciclo (${caminho()}).</strong>
+        A progressão recomeça — continua acompanhando a música.</p>` : ''}</div>`;
+    if (r.voltaCompleta) {
+      ST.registrarMusicaReal(musica.id, juiz.acertos);
+      ST.recordSession({ type: `Música real: ${musica.titulo}`,
+        seconds: Math.max(5, Math.round((Date.now() - sessionStart) / 1000)),
+        correct: juiz.acertos, total: juiz.acertos + juiz.erros });
+      sessionStart = Date.now();
+    }
+    atualizarPlacar();
+  };
+
+  // --- fonte: música real (YouTube) ---
+  const montarYoutube = async videoId => {
+    if (!videoId) {
+      if ($('yt-aviso')) $('yt-aviso').textContent = 'Ainda não tenho o vídeo desta música salvo. Busca no YouTube, copia o link e cola aqui embaixo — fica guardado pra próxima vez. Ou toca um áudio do teu aparelho.';
+      return;
+    }
+    if ($('yt-aviso')) $('yt-aviso').textContent = 'Carregando o player do YouTube…';
+    try {
+      const YT = await carregarYoutubeApi();
+      if (!$('yt-box')) return; // trocou de tela
+      $('yt-box').innerHTML = '<div id="yt-player"></div>';
+      ytPlayer = new YT.Player('yt-player', {
+        videoId, width: '100%', height: '100%',
+        playerVars: { rel: 0, playsinline: 1,
+          ...(trechoRef && trechoRef.inicio ? { start: trechoRef.inicio } : {}),
+          ...(trechoRef && trechoRef.fim ? { end: trechoRef.fim } : {}) },
+        events: { onError: () => {
+          const box = $('yt-box');
+          if (box) box.innerHTML = `<p class="small" style="padding:18px;text-align:center">
+            Este vídeo não permite tocar dentro do app. Busca outra versão no YouTube e cola o link aqui embaixo.</p>`;
+        } },
+      });
+    } catch (_) {
+      const box = $('yt-box');
+      if (box) box.innerHTML = `<p class="small" style="padding:18px;text-align:center">
+        Sem conexão com o YouTube agora. Usa um áudio do teu aparelho ou o modo “Só a harmonia”, que funciona offline.</p>`;
+    }
+  };
+  const ytCall = (fn, arg) => { try { if (ytPlayer && ytPlayer[fn]) ytPlayer[fn](arg); } catch (_) {} };
+  $('yt-playpause').onclick = () => {
+    if (!ytPlayer) { montarYoutube(videoIdSalvo()); return; }
+    let estado = null;
+    try { estado = ytPlayer.getPlayerState(); } catch (_) {}
+    if (estado === 1) { ytCall('pauseVideo'); $('yt-playpause').textContent = '▶ Tocar'; }
+    else { ytCall('playVideo'); $('yt-playpause').textContent = '⏸ Pausar'; }
+  };
+  const btnTrecho = $('yt-trecho');
+  if (btnTrecho) btnTrecho.onclick = () => {
+    try { ytPlayer.seekTo(trechoRef.inicio || 0, true); ytPlayer.playVideo(); } catch (_) {}
+    const audio = $('mus-audio');
+    if (audio && audio.src) { audio.currentTime = trechoRef.inicio || 0; audio.play().catch(() => {}); }
+    juiz.reiniciar(); revelado = false; atualizarPlacar();
+  };
+  $('yt-menos10').onclick = () => {
+    const audio = $('mus-audio');
+    if (audio && audio.src && !audio.paused) { audio.currentTime = Math.max(0, audio.currentTime - 10); return; }
+    try { ytPlayer.seekTo(Math.max(0, ytPlayer.getCurrentTime() - 10), true); } catch (_) {}
+  };
+  $('yt-mais10').onclick = () => {
+    const audio = $('mus-audio');
+    if (audio && audio.src && !audio.paused) { audio.currentTime += 10; return; }
+    try { ytPlayer.seekTo(ytPlayer.getCurrentTime() + 10, true); } catch (_) {}
+  };
+  $('yt-salvar').onclick = () => {
+    const id = MR.extrairYoutubeId($('yt-link').value);
+    if (!id) { toast('Link não reconhecido. Cola o link completo do vídeo.'); return; }
+    ST.salvarYoutubeLink(musica.id, id);
+    toast('Vídeo salvo pra esta música.');
+    montarYoutube(id);
+  };
+  $('mus-arquivo').onchange = e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (arquivoUrl) URL.revokeObjectURL(arquivoUrl);
+    arquivoUrl = URL.createObjectURL(file);
+    const audio = $('mus-audio');
+    audio.src = arquivoUrl; audio.style.display = 'block';
+    ytCall('pauseVideo');
+    audio.play().catch(() => {});
+    toast('Tocando teu arquivo. Vai falando os graus conforme troca o acorde.');
+  };
+
+  // --- fonte: só a harmonia (sintetizado, offline) ---
+  const tocarHarmonia = () => {
     A.ensureCtx(); stopAudio();
     const chords = musica.menor
       ? musica.graus.map(g => T.minorChord(
@@ -959,106 +1184,44 @@ function viewMusicaJogo() {
       instrument: musica.instrumento || settings().instrument, bass: true });
     return currentSeq.promise;
   };
-  app.innerHTML = `<div class="view">${header('músicas reais')}
-    <button class="btn ghost small-btn" id="mus-voltar">‹ Biblioteca</button>
-    <h1 style="margin-top:16px">${esc(musica.titulo)}</h1>
-    <p class="small">${esc(musica.artista)} · ${esc(musica.estilo)} · tonalidade típica ${esc(keyNome || musica.tonalidade)}
-      · dificuldade ${musica.dificuldade}</p>
-    <p style="margin-top:10px">Ouve a progressão principal (simplificada) e responde o grau de cada acorde,
-    na ordem. Pensa em função primeiro: repousa, prepara ou tensiona?</p>
-    <div class="card" style="margin-top:16px">
-      <div class="seq" id="mus-slots">
-        ${musica.graus.map((_, i) => `<div class="slot" data-slot="${i}">?<small>acorde ${i + 1}</small></div>`).join('')}
-      </div>
-      <div class="center">
-        <button class="play-orb" id="mus-play" aria-label="Ouvir a progressão">▶</button>
-        <p class="tiny">toca pra ouvir · pode repetir quantas vezes precisar</p>
-      </div>
-      <div class="answers" id="mus-respostas">
-        ${romans.map((r, i) => `<button class="answer" data-grau="${i + 1}">
-          <span class="big">${r}</span></button>`).join('')}
-      </div>
-      <div id="mus-feedback" aria-live="polite"></div>
-      <div class="row" style="margin-top:16px">
-        <button class="btn ghost small-btn" id="mus-ouvir">↻ Ouvir de novo</button>
-        <button class="btn ghost small-btn" id="mus-revelar">Revelar resposta</button>
-        <button class="btn primary small-btn" id="mus-proxima" style="display:none">Próxima música →</button>
-      </div>
-    </div>
-  </div>`;
-  bindHeader();
-  const $ = id => document.getElementById(id);
-  const caminho = () => musica.graus.map(g => romans[g - 1]).join(' – ');
-  const finalizar = () => {
-    ST.registrarMusica(musica.id, acertos, musica.graus.length);
-    ST.recordSession({ type: `Música: ${musica.titulo}`,
-      seconds: Math.max(5, Math.round((Date.now() - sessionStart) / 1000)),
-      correct: acertos, total: musica.graus.length });
-    $('mus-proxima').style.display = 'inline-flex';
-    app.querySelectorAll('#mus-respostas .answer').forEach(b => b.disabled = true);
-  };
-  const explicarAcorde = (esperado, escolhido) => {
-    const nome = musica.menor ? T.MINOR_DEGREES[esperado - 1].name : T.degreeInfo(esperado).name;
-    const sensacao = musica.menor ? T.MINOR_DEGREES[esperado - 1].feel : T.degreeInfo(esperado).feel;
-    if (escolhido === esperado)
-      return `Acorde ${pos + 1}: ${romans[esperado - 1]} (${nome}). ${sensacao}`;
-    return `Acorde ${pos + 1}: era ${romans[esperado - 1]} (${nome}), tu respondeu ${romans[escolhido - 1]}. ${sensacao}`;
-  };
-  const responder = grau => {
-    if (revelado || pos >= musica.graus.length) return;
-    const esperado = musica.graus[pos];
-    const hit = grau === esperado;
-    if (hit) acertos++;
-    const slot = app.querySelector(`[data-slot="${pos}"]`);
-    slot.innerHTML = `${romans[esperado - 1]}<small>${hit ? '✓' : 'era esse'}</small>`;
-    slot.classList.add('filled');
-    slot.style.borderColor = hit ? 'var(--good)' : 'var(--bad)';
-    if (!musica.menor) ST.recordAnswer({ degree: esperado, answered: grau, correct: hit, type: 'musicas' });
-    $('mus-feedback').innerHTML = `<div class="feedback ${hit ? 'good' : 'bad'}">
-      <strong>${hit ? '✓ Reconheceu.' : '✗ Ainda não.'}</strong>
-      <p style="margin-top:6px">${esc(explicarAcorde(esperado, grau))}</p></div>`;
-    pos++;
-    if (pos >= musica.graus.length) {
-      $('mus-feedback').innerHTML += `<div class="feedback ${acertos === musica.graus.length ? 'good' : ''}">
-        <strong>${acertos} de ${musica.graus.length} graus.</strong>
-        <p style="margin-top:6px">O caminho harmônico de “${esc(musica.titulo)}” (progressão principal
-        simplificada) é ${caminho()} em ${esc(keyNome || musica.tonalidade)}.
-        ${acertos === musica.graus.length && musica.dificuldade < 3
-          ? 'Dominou esse nível: a próxima música sobe a dificuldade.'
-          : 'Ouve de novo seguindo os graus revelados e sente cada função no lugar.'}</p></div>`;
-      finalizar();
-    }
-  };
-  app.querySelectorAll('#mus-respostas .answer').forEach(b =>
-    b.onclick = () => responder(Number(b.dataset.grau)));
   $('mus-play').onclick = () => { $('mus-play').textContent = '♫';
-    tocar().then(() => { $('mus-play').textContent = '↻'; }); };
-  $('mus-ouvir').onclick = tocar;
+    tocarHarmonia().then(() => { const b = $('mus-play'); if (b) b.textContent = '↻'; }); };
+
+  const trocarFonte = nova => {
+    fonte = nova;
+    $('fonte-real').classList.toggle('on', fonte === 'real');
+    $('fonte-harmonia').classList.toggle('on', fonte === 'harmonia');
+    $('painel-real').style.display = fonte === 'real' ? '' : 'none';
+    $('painel-harmonia').style.display = fonte === 'harmonia' ? '' : 'none';
+    if (fonte === 'harmonia') { ytCall('pauseVideo'); const a = $('mus-audio'); if (a) a.pause(); }
+    else stopAudio();
+  };
+  $('fonte-real').onclick = () => trocarFonte('real');
+  $('fonte-harmonia').onclick = () => trocarFonte('harmonia');
+  $('modo-grau').onclick = () => { modoResposta = 'grau';
+    $('modo-grau').classList.add('on'); $('modo-funcao').classList.remove('on'); renderRespostas(); };
+  $('modo-funcao').onclick = () => { modoResposta = 'funcao';
+    $('modo-funcao').classList.add('on'); $('modo-grau').classList.remove('on'); renderRespostas(); };
+  $('mus-reiniciar').onclick = () => { juiz.reiniciar(); revelado = false;
+    $('mus-feedback').innerHTML = ''; atualizarPlacar(); };
   $('mus-revelar').onclick = () => {
-    if (revelado) return;
     revelado = true;
-    musica.graus.forEach((g, i) => {
-      const slot = app.querySelector(`[data-slot="${i}"]`);
-      if (i >= pos) slot.innerHTML = `${romans[g - 1]}<small>revelado</small>`;
-      slot.classList.add('filled');
-    });
     $('mus-feedback').innerHTML = `<div class="feedback">
-      <strong>Resposta: ${caminho()}</strong>
+      <strong>Sequência: ${caminho()}</strong>
       <p style="margin-top:6px">Progressão principal simplificada de “${esc(musica.titulo)}”
-      em ${esc(keyNome || musica.tonalidade)}. Ouve de novo acompanhando grau por grau:
-      ${musica.graus.map(g => `${romans[g - 1]} (${musica.menor ? T.MINOR_DEGREES[g - 1].name : T.degreeInfo(g).name})`).join(', ')}.
-      Revelar não conta como acerto, mas ouvir seguindo o caminho ensina do mesmo jeito.</p></div>`;
-    finalizar();
+      em ${esc(keyNome || musica.tonalidade)}: ${musica.graus.map(g =>
+        `${romans[g - 1]} (${MR.FUNCOES[MR.funcaoDoGrau(g, !!musica.menor)].nome.toLowerCase()})`).join(' → ')}.
+      Agora ouve a música acompanhando cada troca com o dedo no grau certo.</p></div>`;
+    atualizarPlacar();
   };
   $('mus-proxima').onclick = () => {
-    const sobeNivel = acertos === musica.graus.length && musica.dificuldade < 3;
-    const pool = MU.MUSICAS.filter(m => m.id !== musica.id &&
-      (sobeNivel ? m.dificuldade === musica.dificuldade + 1 : m.estilo === musica.estilo));
-    const prox = pool.length ? T.rand(pool) : T.rand(MU.MUSICAS);
-    go('musica-jogo', { musicaId: prox.id });
+    const pool = MU.MUSICAS.filter(m => m.id !== musica.id && m.estilo === musica.estilo);
+    go('musica-jogo', { musicaId: (pool.length ? T.rand(pool) : T.rand(MU.MUSICAS)).id });
   };
   $('mus-voltar').onclick = () => go('musicas');
-  tocar();
+  renderRespostas();
+  atualizarPlacar();
+  montarYoutube(videoIdSalvo());
 }
 
 // ---------- TREINAR (menu) ----------
